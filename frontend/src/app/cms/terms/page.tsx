@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
-import { Footer } from '@/components/layout/Footer';
-import { useAuthStore } from '@/store/authStore';
+import { PublicHeader } from '@/components/layout/PublicHeader';
+import { LegalDocument } from '@/components/layout/LegalDocument';
+import { LandingFooter } from '@/components/landing/LandingFooter';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 
@@ -209,7 +208,6 @@ const DEFAULT_CONTENT_HTML = `
 `;
 
 export default function TermsOfServicePage() {
-  const { isAuthenticated } = useAuthStore();
   const { language } = useTranslation();
   const [cmsContent, setCmsContent] = useState<CMSContent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -245,71 +243,25 @@ export default function TermsOfServicePage() {
   };
 
   const displayTitle = cmsContent?.title || (language === 'id' ? 'Syarat Layanan' : 'Terms of Service');
-  const displayDate = cmsContent?.updated_at
-    ? new Date(cmsContent.updated_at).toLocaleDateString()
-    : new Date().toLocaleDateString();
+  const displayDate = new Date(cmsContent?.updated_at || Date.now()).toLocaleDateString(
+    language === 'id' ? 'id-ID' : 'en-GB',
+    { day: 'numeric', month: 'long', year: 'numeric' },
+  );
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="text-xl font-bold text-blue-600">
-                Gradion
-              </Link>
-            </div>
-            <div className="flex items-center space-x-4">
-              {isAuthenticated ? (
-                <Link href="/dashboard">
-                  <Button variant="outline" size="sm">
-                    {language === 'id' ? 'Dasbor' : 'Dashboard'}
-                  </Button>
-                </Link>
-              ) : (
-                <>
-                  <Link href="/login">
-                    <Button variant="outline" size="sm">
-                      {language === 'id' ? 'Masuk' : 'Sign In'}
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button size="sm">{language === 'id' ? 'Mulai' : 'Get Started'}</Button>
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 md:p-10">
-          {loading ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">Loading...</p>
-            </div>
-          ) : (
-            <>
-              <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                {displayTitle}
-              </h1>
-              <p className="text-gray-500 text-sm mb-8">Last updated: {displayDate}</p>
-
-              <div
-                className="prose prose-lg max-w-none text-gray-700 space-y-6"
-                dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-              />
-              <div className="mt-10">
-                <Link href="/">
-                  <Button variant="outline">Back to Home</Button>
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
+    <div className="flex min-h-screen flex-col bg-g-bg font-sans">
+      <PublicHeader />
+      <main className="flex-1">
+        <LegalDocument
+          active="terms"
+          title={displayTitle}
+          updated={displayDate}
+          html={sanitizedHtml}
+          loading={loading}
+          language={language}
+        />
       </main>
-      <Footer />
+      <LandingFooter />
     </div>
   );
 }

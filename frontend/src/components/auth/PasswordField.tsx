@@ -30,7 +30,7 @@ export function PasswordField({
 
   return (
     <div className="w-full">
-      <label htmlFor={fieldId} className="block text-sm font-medium text-gradion-navy mb-1.5">
+      <label htmlFor={fieldId} className="mb-1.5 block text-sm font-bold text-g-navy">
         {label}
       </label>
       <div className="relative">
@@ -43,21 +43,21 @@ export function PasswordField({
           placeholder={placeholder}
           autoComplete={autoComplete}
           className={cn(
-            'w-full px-4 py-2.5 pr-11 border rounded-lg text-gradion-navy placeholder:text-gradion-navy/35',
-            'focus:outline-none focus:ring-2 focus:ring-gradion-teal/30 focus:border-gradion-teal transition-colors',
-            error ? 'border-red-400 focus:ring-red-200 focus:border-red-400' : 'border-gradion-grey',
+            'w-full min-h-[52px] rounded-[14px] border-2 bg-white px-4 pr-12 text-base text-g-navy placeholder:text-g-mut',
+            'focus:outline-none focus:ring-2 focus:ring-g-teal/30 focus:border-g-teal transition-colors',
+            error ? 'border-g-danger focus:ring-g-danger/30 focus:border-g-danger' : 'border-g-line',
           )}
         />
         <button
           type="button"
           onClick={() => setVisible(!visible)}
-          className="absolute inset-y-0 right-0 flex items-center pr-3 text-gradion-navy/45 hover:text-gradion-navy transition-colors"
+          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-g-mut hover:text-g-navy transition-colors"
           aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
         >
           {visible ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
         </button>
       </div>
-      {error && <p className="mt-1.5 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-sm font-bold text-g-danger">{error}</p>}
     </div>
   );
 }

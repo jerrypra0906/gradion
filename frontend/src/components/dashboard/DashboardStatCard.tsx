@@ -15,23 +15,12 @@ interface DashboardStatCardProps {
 }
 
 const accentStyles = {
-  teal: {
-    iconBg: 'bg-[#00C1B2]/10',
-    icon: 'text-[#00C1B2]',
-    value: 'text-[#1A2B4C]',
-  },
-  gold: {
-    iconBg: 'bg-[#FFB900]/15',
-    icon: 'text-[#8A6100]',
-    value: 'text-[#8A6100]',
-  },
-  navy: {
-    iconBg: 'bg-[#1A2B4C]/8',
-    icon: 'text-[#1A2B4C]',
-    value: 'text-[#1A2B4C]',
-  },
+  teal: { iconBg: 'bg-g-teal-bg', icon: 'text-g-teal-ink', value: 'text-g-navy' },
+  gold: { iconBg: 'bg-g-amber-bg', icon: 'text-g-amber-ink', value: 'text-g-navy' },
+  navy: { iconBg: 'bg-g-gray', icon: 'text-g-navy', value: 'text-g-navy' },
 } as const;
 
+/** Design stat tile: tinted 40px icon, big Sora number, muted label. */
 export function DashboardStatCard({
   value,
   label,
@@ -46,28 +35,26 @@ export function DashboardStatCard({
   const content = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <div className={cn('rounded-xl p-3', styles.iconBg)}>
-          <Icon className={cn('w-5 h-5', styles.icon)} aria-hidden />
-        </div>
+        <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', styles.iconBg)}>
+          <Icon className={cn('h-5 w-5', styles.icon)} aria-hidden />
+        </span>
         {href ? (
           <ChevronRight
-            className="w-5 h-5 text-[#1A2B4C]/25 group-hover:text-[#005E58] transition-colors flex-shrink-0 mt-1"
+            className="mt-2 h-5 w-5 flex-shrink-0 text-g-mut/60 transition-colors group-hover:text-g-teal-ink"
             aria-hidden
           />
         ) : (
           action || null
         )}
       </div>
-      <p className={cn('mt-4 font-montserrat text-3xl font-bold tracking-tight', styles.value)}>
-        {value}
-      </p>
-      <p className="mt-1 text-sm font-medium text-[#1A2B4C]/60">{label}</p>
+      <p className={cn('mt-3 font-display text-[24px] font-extrabold leading-none', styles.value)}>{value}</p>
+      <p className="mt-1.5 text-sm text-g-mut">{label}</p>
     </>
   );
 
   const cardClass = cn(
-    'group rounded-2xl border border-[#E5E8EB] bg-white p-6 shadow-sm shadow-[#1A2B4C]/5 transition-all',
-    href && 'hover:border-[#00C1B2]/40 hover:shadow-md cursor-pointer',
+    'group rounded-[20px] border border-g-line bg-white p-4 transition-colors sm:p-5',
+    href && 'cursor-pointer hover:border-g-teal',
     className,
   );
 

@@ -428,7 +428,7 @@ export default function UserDetailPage() {
                     key={child.id}
                     type="button"
                     onClick={() => router.push(`/dashboard/children/${child.id}`)}
-                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-800 transition-colors hover:border-[#00C1B2] hover:text-[#00736C]"
+                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-800 transition-colors hover:border-[#2BBFAB] hover:text-[#0E6B62]"
                     title="Open child page"
                   >
                     {child.name}

@@ -11,6 +11,7 @@ interface DashboardSectionCardProps {
   noPadding?: boolean;
 }
 
+/** White card, 20px radius, hairline border — the design's `.card`. */
 export function DashboardSectionCard({
   title,
   subtitle,
@@ -23,24 +24,17 @@ export function DashboardSectionCard({
   const hasHeader = title || subtitle || action;
 
   return (
-    <section
-      className={cn(
-        'rounded-2xl border border-[#E5E8EB] bg-white shadow-sm shadow-[#1A2B4C]/5',
-        className,
-      )}
-    >
+    <section className={cn('rounded-[20px] border border-g-line bg-white', className)}>
       {hasHeader && (
-        <div className="flex flex-col gap-3 border-b border-[#E5E8EB] px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            {title && (
-              <h3 className="font-montserrat text-lg font-bold text-[#1A2B4C]">{title}</h3>
-            )}
-            {subtitle && <p className="mt-1 text-sm text-[#1A2B4C]/60">{subtitle}</p>}
+        <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="min-w-0">
+            {title && <h2 className="font-display text-[17px] font-bold leading-snug text-g-navy">{title}</h2>}
+            {subtitle && <p className="mt-1 text-sm text-g-mut">{subtitle}</p>}
           </div>
-          {action}
+          {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className={cn(!noPadding && 'px-6 py-5', bodyClassName)}>{children}</div>
+      <div className={cn(!noPadding && 'px-4 py-4 sm:px-6 sm:py-5', bodyClassName)}>{children}</div>
     </section>
   );
 }

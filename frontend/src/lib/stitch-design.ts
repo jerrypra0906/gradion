@@ -32,15 +32,15 @@ export const STITCH_PROJECT = {
 
 export const stitchColors = {
 
-  navy: '#1A2B4C',
+  navy: '#152354',
 
-  teal: '#00C1B2',
+  teal: '#2BBFAB',
 
   tealHover: '#00A896',
 
   /** Teal a step darker, for text and filled buttons on light surfaces:
    *  white on full-strength teal is 2.27:1, this is 5.72:1. */
-  tealStrong: '#00736C',
+  tealStrong: '#0E6B62',
 
   tealStrongHover: '#005E58',
 

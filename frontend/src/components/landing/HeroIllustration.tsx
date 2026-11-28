@@ -8,8 +8,8 @@ export function HeroIllustration() {
       role="img"
       aria-label="Ilustrasi keluarga Gradion"
     >
-      <circle cx="200" cy="200" r="160" fill="#00C1B2" fillOpacity="0.08" />
-      <circle cx="200" cy="200" r="120" fill="#00C1B2" fillOpacity="0.06" />
+      <circle cx="200" cy="200" r="160" fill="#2BBFAB" fillOpacity="0.08" />
+      <circle cx="200" cy="200" r="120" fill="#2BBFAB" fillOpacity="0.06" />
       {/* Parent */}
       <ellipse cx="175" cy="295" rx="65" ry="22" fill="#000" fillOpacity="0.15" />
       <path d="M128 258c0-38 24-66 52-66s52 28 52 66v42H128V258z" fill="#F97316" />
@@ -26,15 +26,15 @@ export function HeroIllustration() {
       />
       <path
         d="M218 242c11 17 33 26 52 20"
-        stroke="#00C1B2"
+        stroke="#2BBFAB"
         strokeWidth="5"
         strokeLinecap="round"
       />
-      <rect x="232" y="256" width="46" height="50" rx="10" fill="#00C1B2" />
+      <rect x="232" y="256" width="46" height="50" rx="10" fill="#2BBFAB" />
       {/* Accent hearts */}
       <path
         d="M305 115c0-7 5-12 11-12s11 5 11 12c0 14-22 24-22 24s-22-10-22-24z"
-        fill="#00C1B2"
+        fill="#2BBFAB"
         fillOpacity="0.45"
       />
       <path

@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { Clock, Mail, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Footer } from '@/components/layout/Footer';
-import { useAuthStore } from '@/store/authStore';
+import { Textarea } from '@/components/ui/Textarea';
+import { PublicHeader } from '@/components/layout/PublicHeader';
+import { LandingFooter } from '@/components/landing/LandingFooter';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 
@@ -15,52 +16,7 @@ if (typeof window !== 'undefined') {
   DOMPurify = require('isomorphic-dompurify');
 }
 
-const DEFAULT_CONTENT = {
-  title: 'Contact Us',
-  content: (
-    <>
-      <p className="text-gray-600 mb-8">
-        Have questions about Gradion, need help with your account, or want to share
-        feedback? We&apos;d love to hear from you.
-      </p>
-
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">Email</h2>
-          <p className="text-gray-600">
-            Send us an email at{' '}
-            <a
-              href="mailto:support@gradion.org"
-              className="text-blue-600 hover:text-blue-500 font-medium"
-            >
-              support@gradion.org
-            </a>{' '}
-            and we&apos;ll get back to you as soon as possible.
-          </p>
-        </div>
-
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">Support Hours</h2>
-          <p className="text-gray-600">
-            Monday–Friday, 09:00–17:00 WIB. We aim to respond within 1–2 business days.
-          </p>
-        </div>
-
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">For Therapists &amp; Clinics</h2>
-          <p className="text-gray-600">
-            If you&apos;re a therapist or clinic interested in using Gradion with your
-            clients, please mention your clinic name and how many families you&apos;d like to
-            onboard.
-          </p>
-        </div>
-      </div>
-    </>
-  ),
-};
-
 export default function ContactPage() {
-  const { isAuthenticated } = useAuthStore();
   const { language } = useTranslation();
   const [cmsContent, setCmsContent] = useState<CMSContent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -126,162 +82,140 @@ export default function ContactPage() {
     }
   };
 
-  const displayTitle =
-    cmsContent?.title || (language === 'id' ? 'Hubungi Kami' : DEFAULT_CONTENT.title);
-  const displayContent = cmsContent ? (
-    <div
-      className="prose prose-lg max-w-none text-gray-700"
-      dangerouslySetInnerHTML={{ __html: sanitizedHtml || cmsContent.content_html }}
-    />
-  ) : (
-    DEFAULT_CONTENT.content
-  );
+  const id = language === 'id';
+  const infoCards = [
+    {
+      icon: Mail,
+      title: 'Email',
+      body: (
+        <a href="mailto:support@gradion.org" className="font-bold text-g-teal-ink underline underline-offset-2">
+          support@gradion.org
+        </a>
+      ),
+    },
+    {
+      icon: Clock,
+      title: id ? 'Jam layanan' : 'Support hours',
+      body: id
+        ? 'Senin–Jumat, 09.00–17.00 WIB. Kami membalas dalam 1–2 hari kerja.'
+        : 'Monday–Friday, 09:00–17:00 WIB. We reply within 1–2 working days.',
+    },
+    {
+      icon: UserRound,
+      title: id ? 'Untuk terapis & klinik' : 'For therapists & clinics',
+      body: id
+        ? 'Sebutkan nama klinik dan jumlah keluarga yang ingin didampingi.'
+        : 'Mention your clinic name and how many families you would like to onboard.',
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="text-xl font-bold text-blue-600">
-                Gradion
-              </Link>
-            </div>
-            <div className="flex items-center space-x-4">
-              {isAuthenticated ? (
-                <Link href="/dashboard">
-                  <Button variant="outline" size="sm">
-                    {language === 'id' ? 'Dasbor' : 'Dashboard'}
-                  </Button>
-                </Link>
+    <div className="flex min-h-screen flex-col bg-g-bg font-sans">
+      <PublicHeader />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 md:py-12">
+        {loading ? (
+          <div className="h-64 animate-pulse rounded-[20px] bg-white" />
+        ) : (
+          <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-12">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-[0.04em] text-g-teal-ink">
+                {id ? 'Hubungi kami' : 'Contact us'}
+              </span>
+              <h1 className="mt-2 font-display text-[26px] font-extrabold leading-tight text-g-navy md:text-4xl">
+                {cmsContent?.title || (id ? 'Ada pertanyaan? Kami siap membantu' : 'Questions? We are here to help')}
+              </h1>
+              {cmsContent ? (
+                <div className="legal-prose mt-4" dangerouslySetInnerHTML={{ __html: sanitizedHtml || cmsContent.content_html }} />
               ) : (
                 <>
-                  <Link href="/login">
-                    <Button variant="outline" size="sm">
-                      {language === 'id' ? 'Masuk' : 'Sign In'}
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button size="sm">{language === 'id' ? 'Mulai' : 'Get Started'}</Button>
-                  </Link>
+                  <p className="mt-3 text-[15px] leading-relaxed text-g-body">
+                    {id
+                      ? 'Untuk pertanyaan tentang Gradion, bantuan akun, atau masukan.'
+                      : 'For questions about Gradion, account help, or feedback.'}
+                  </p>
+                  <div className="mt-5 space-y-3">
+                    {infoCards.map((c) => (
+                      <div key={c.title} className="flex gap-3 rounded-[20px] border border-g-line bg-white p-4">
+                        <c.icon className="mt-0.5 h-5 w-5 shrink-0 text-g-teal-ink" aria-hidden />
+                        <div>
+                          <p className="font-bold text-g-navy">{c.title}</p>
+                          <div className="text-sm text-g-mut">{c.body}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </>
               )}
             </div>
-          </div>
-        </div>
-      </nav>
 
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 md:p-10">
-          {loading ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">Loading...</p>
-            </div>
-          ) : (
-            <>
-              <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                {displayTitle}
-              </h1>
-              {cmsContent?.updated_at && (
-                <p className="text-gray-500 text-sm mb-8">
-                  Last updated: {new Date(cmsContent.updated_at).toLocaleDateString()}
-                </p>
-              )}
-              {displayContent}
-              
-              {/* Contact Form */}
-              <div className="mt-12 pt-10 border-t border-gray-200">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Send Us a Message</h2>
-                
-                <form onSubmit={handleFormSubmit} className="space-y-6">
-                  {formError && (
-                    <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-                      {formError}
-                    </div>
-                  )}
-
-                  {formSuccess && (
-                    <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded">
-                      <p className="font-medium">Message sent successfully!</p>
-                      <p className="text-sm mt-1">
-                        We&apos;ve received your message and will get back to you within 24-48 hours. You should also receive a confirmation email shortly.
-                      </p>
-                    </div>
-                  )}
-
-                  <div>
-                    <Input
-                      label="Your Name *"
-                      type="text"
-                      required
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      placeholder="John Doe"
-                      maxLength={200}
-                    />
+            <div className="lg:rounded-[24px] lg:border lg:border-g-line lg:bg-white lg:p-8">
+              <h2 className="font-display text-[19px] font-bold text-g-navy">{id ? 'Kirim pesan' : 'Send a message'}</h2>
+              <form onSubmit={handleFormSubmit} className="mt-4 space-y-4">
+                {formError && (
+                  <div role="alert" className="rounded-2xl bg-g-amber-bg px-4 py-3 text-sm font-bold text-g-danger">
+                    {formError}
                   </div>
-
-                  <div>
-                    <Input
-                      label="Your Email *"
-                      type="email"
-                      required
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="you@example.com"
-                    />
-                  </div>
-
-                  <div>
-                    <Input
-                      label="Subject *"
-                      type="text"
-                      required
-                      value={formData.subject}
-                      onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                      placeholder="How can we help you?"
-                      maxLength={200}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Message * (minimum 10 characters)
-                    </label>
-                    <textarea
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent min-h-[150px]"
-                      required
-                      value={formData.message}
-                      onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      placeholder="Please describe your question or issue in detail..."
-                      minLength={10}
-                      maxLength={5000}
-                    />
-                    <p className="mt-1 text-sm text-gray-500">
-                      {formData.message.length} / 5000 characters
+                )}
+                {formSuccess && (
+                  <div role="status" className="rounded-2xl bg-g-teal-bg px-4 py-3 text-sm text-g-navy">
+                    <p className="font-bold">{id ? 'Pesan terkirim!' : 'Message sent!'}</p>
+                    <p className="mt-1">
+                      {id
+                        ? 'Kami akan membalas dalam 1–2 hari kerja. Email konfirmasi juga dikirim ke Anda.'
+                        : 'We will reply within 1–2 working days. A confirmation email is on its way.'}
                     </p>
                   </div>
-
-                  <div className="flex justify-end">
-                    <Button type="submit" disabled={formLoading}>
-                      {formLoading ? 'Sending...' : 'Send Message'}
-                    </Button>
-                  </div>
-                </form>
-              </div>
-
-              <div className="mt-10">
-                <Link href="/">
-                  <Button variant="outline">Back to Home</Button>
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
+                )}
+                <Input
+                  label={<>{id ? 'Nama Anda' : 'Your name'} <span className="text-g-danger">*</span></>}
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  maxLength={200}
+                  autoComplete="name"
+                />
+                <Input
+                  label={<>{id ? 'Email Anda' : 'Your email'} <span className="text-g-danger">*</span></>}
+                  type="email"
+                  required
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  autoComplete="email"
+                />
+                <Input
+                  label={<>{id ? 'Subjek' : 'Subject'} <span className="text-g-danger">*</span></>}
+                  type="text"
+                  required
+                  value={formData.subject}
+                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                  placeholder={id ? 'Apa yang bisa kami bantu?' : 'How can we help?'}
+                  maxLength={200}
+                />
+                <div>
+                  <Textarea
+                    label={<>{id ? 'Pesan' : 'Message'} <span className="text-g-danger">*</span></>}
+                    required
+                    className="min-h-[140px]"
+                    value={formData.message}
+                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                    placeholder={id ? 'Ceritakan pertanyaan atau kendala Anda' : 'Tell us your question or issue'}
+                    minLength={10}
+                    maxLength={5000}
+                  />
+                  <p className="mt-1.5 text-[13px] text-g-mut">
+                    {id ? 'Minimal 10 karakter' : 'At least 10 characters'} · {formData.message.length} / 5000
+                  </p>
+                </div>
+                <Button type="submit" className="w-full" disabled={formLoading}>
+                  {formLoading ? (id ? 'Mengirim…' : 'Sending…') : id ? 'Kirim pesan' : 'Send message'}
+                </Button>
+              </form>
+            </div>
+          </div>
+        )}
       </main>
-      <Footer />
+      <LandingFooter />
     </div>
   );
 }
-
-

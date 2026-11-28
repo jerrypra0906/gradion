@@ -104,24 +104,25 @@ export function HomePageContent() {
   return (
     <>
       <StructuredData />
-      <div className="min-h-screen flex flex-col">
+      <div className="flex min-h-screen flex-col font-sans text-g-navy">
         <HeroSection
           cmsContent={cmsContent.hero}
           navCmsContent={cmsContent['landing-nav']}
           loading={loadingCMS}
         />
         <FeatureGridSection cmsContent={cmsContent.features} loading={loadingCMS} />
+        {/* Design P1 order: features → why → how it works → moments → pricing → FAQ. */}
         <FamilyValueSection cmsContent={cmsContent['why-different']} loading={loadingCMS} />
+        <StepsSection cmsContent={cmsContent.steps} loading={loadingCMS} />
+        <MomentsCtaSection cmsContent={cmsContent['moments-cta']} loading={loadingCMS} />
         <PricingSection
           plans={plans}
           loading={loadingPlans}
           isAuthenticated={isAuthenticated}
           cmsContent={cmsContent.pricing}
         />
-        <MomentsCtaSection cmsContent={cmsContent['moments-cta']} loading={loadingCMS} />
         <TestimonialsSection cmsContent={cmsContent['success-stories']} loading={loadingCMS} />
         <FaqSection cmsContent={cmsContent.faq} loading={loadingCMS} />
-        <StepsSection cmsContent={cmsContent.steps} loading={loadingCMS} />
 
         {!isAuthenticated && process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOMEPAGE && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

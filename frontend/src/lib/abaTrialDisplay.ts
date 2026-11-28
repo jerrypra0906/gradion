@@ -62,13 +62,13 @@ export function parseTrialTokens(trialData?: string): TrialToken[] {
 export function trialTokenClass(token: TrialToken): string {
   switch (token) {
     case '+':
-      return 'bg-[#00C1B2]/15 text-[#00736C] border-[#00C1B2]/30';
+      return 'bg-[#2BBFAB]/15 text-[#0E6B62] border-[#2BBFAB]/30';
     case 'p':
       return 'bg-[#FFB900]/15 text-[#8A6100] border-[#FFB900]/35';
     case '-':
       return 'bg-red-50 text-red-700 border-red-200';
     default:
-      return 'bg-[#1A2B4C]/5 text-[#1A2B4C]/60 border-[#1A2B4C]/15';
+      return 'bg-[#152354]/5 text-[#152354]/60 border-[#152354]/15';
   }
 }
 

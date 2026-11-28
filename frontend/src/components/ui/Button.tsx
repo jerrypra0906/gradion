@@ -2,11 +2,24 @@ import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'brand' | 'brandOnDark';
+  variant?:
+    | 'primary'
+    | 'secondary'
+    | 'outline'
+    | 'danger'
+    | 'brand'
+    | 'brandOnDark'
+    | 'amber'
+    | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   children: ReactNode;
 }
 
+/**
+ * Buttons follow the Nov 2026 design: navy is the default filled button, amber
+ * (with navy ink) is reserved for the one daily CTA ("Mulai latihan"), and
+ * outline is white with a light border. Heights are 44px (sm) / 52px (md).
+ */
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -15,29 +28,27 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    'font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
+    'inline-flex items-center justify-center gap-2 font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
 
   const variants = {
-    primary: 'bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500 rounded-lg',
-    // White on full-strength teal is 2.27:1 — far below the 4.5:1 minimum, and
-    // it was the app's most-pressed button. Two roles instead of one:
-    //   `brand`       light surfaces — #00736C with white text (5.72:1)
-    //   `brandOnDark` navy surfaces  — full-strength teal with dark ink (6.31:1),
-    //                 which keeps the CTA the brightest thing on a navy card.
-    brand:
-      'bg-[#00736C] text-white hover:bg-[#005E58] focus:ring-[#00736C] shadow-md shadow-[#00736C]/20 rounded-full',
-    brandOnDark:
-      'bg-[#00C1B2] text-[#06302D] hover:bg-[#3ED2C6] focus:ring-[#00C1B2] shadow-md shadow-[#00C1B2]/25 rounded-full',
-    secondary: 'bg-gray-600 text-white hover:bg-gray-700 focus:ring-gray-500 rounded-lg',
+    primary: 'bg-g-navy text-white hover:bg-[#0b1433] focus-visible:ring-g-navy',
+    // White on full-strength teal is ~2.2:1 — below the 4.5:1 minimum. Two roles:
+    //   `brand`       light surfaces — deep teal #0E6B62 with white text (6.4:1)
+    //   `brandOnDark` navy surfaces  — full-strength teal with navy ink
+    brand: 'bg-g-teal-ink text-white hover:bg-[#0A5750] focus-visible:ring-g-teal-ink',
+    brandOnDark: 'bg-g-teal text-g-navy hover:bg-[#4FD0BE] focus-visible:ring-g-teal',
+    amber: 'bg-g-amber text-g-navy hover:bg-g-amber-hover focus-visible:ring-g-amber',
+    secondary: 'bg-g-gray text-g-navy hover:bg-g-line focus-visible:ring-g-navy',
     outline:
-      'border-2 border-[#1A2B4C]/20 text-[#1A2B4C] hover:bg-[#1A2B4C] hover:text-white focus:ring-[#1A2B4C] rounded-lg',
-    danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 rounded-lg',
+      'border-2 border-g-line bg-white text-g-navy hover:border-g-navy/40 hover:bg-g-bg focus-visible:ring-g-navy',
+    ghost: 'bg-transparent text-g-teal-ink hover:bg-g-teal-bg focus-visible:ring-g-teal-ink',
+    danger: 'bg-[#B42318] text-white hover:bg-[#912018] focus-visible:ring-[#B42318]',
   };
 
   const sizes = {
-    sm: 'px-3 py-1.5 text-sm',
-    md: 'px-4 py-2.5 text-base',
-    lg: 'px-6 py-3 text-lg',
+    sm: 'min-h-[44px] rounded-xl px-4 text-sm',
+    md: 'min-h-[52px] rounded-2xl px-4 text-base',
+    lg: 'min-h-[56px] rounded-2xl px-6 text-lg',
   };
 
   return (

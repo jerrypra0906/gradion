@@ -3,21 +3,21 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
-import { Button } from '@/components/ui/Button';
-import { Footer } from '@/components/layout/Footer';
+import { BookOpen, Search } from 'lucide-react';
+import { PublicHeader } from '@/components/layout/PublicHeader';
+import { LandingFooter } from '@/components/landing/LandingFooter';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 import { LANDING_SECTION_SLUGS } from '@/lib/landingCms';
-import DOMPurify from 'isomorphic-dompurify';
-import { useAuthStore } from '@/store/authStore';
 import { ResponsiveAd } from '@/components/ads';
 import { siteUrl, siteName } from '@/lib/site';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export default function ResourcesPage() {
   const { language } = useTranslation();
-  const { isAuthenticated } = useAuthStore();
   const [resources, setResources] = useState<CMSContent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [topic, setTopic] = useState('all');
 
   useEffect(() => {
     fetchResources();
@@ -82,141 +82,141 @@ export default function ResourcesPage() {
     },
   };
 
+  const id = language === 'id';
+  const q = query.trim().toLowerCase();
+  const visible = resources.filter((r) => {
+    const text = `${r.title} ${r.content_html}`.toLowerCase();
+    if (q && !text.includes(q)) return false;
+    if (topic !== 'all' && !text.includes(topic.toLowerCase())) return false;
+    return true;
+  });
+  const topics = id
+    ? ['Dasar ABA', 'Reinforcer', 'Komunikasi', 'Perilaku']
+    : ['ABA basics', 'Reinforcer', 'Communication', 'Behaviour'];
+  const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Structured Data for SEO */}
+    <div className="flex min-h-screen flex-col bg-g-bg font-sans">
       <Script
         id="resources-structured-data"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="text-xl font-bold text-blue-600">
-                {siteName}
-              </Link>
-            </div>
-            <div className="flex items-center space-x-4">
-              {isAuthenticated ? (
-                <Link href="/dashboard">
-                  <Button variant="outline" size="sm">
-                    {language === 'id' ? 'Dasbor' : 'Dashboard'}
-                  </Button>
-                </Link>
-              ) : (
-                <>
-                  <Link href="/login">
-                    <Button variant="outline" size="sm">
-                      {language === 'id' ? 'Masuk' : 'Sign In'}
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button size="sm">{language === 'id' ? 'Mulai' : 'Get Started'}</Button>
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
+      <PublicHeader />
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            {language === 'id' ? 'Pusat Pengetahuan' : 'Knowledge Hub'}
-          </h1>
-          <p className="text-xl text-gray-600">
-            {language === 'id'
-              ? 'Artikel dan panduan edukatif — ABA, terapi, dan mendampingi perkembangan anak Anda'
-              : "Educational articles and guides — ABA, therapy, and supporting your child's development"}
-          </p>
-        </div>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:py-12">
+        <span className="text-xs font-bold uppercase tracking-[0.04em] text-g-teal-ink">
+          {id ? 'Pusat Pengetahuan' : 'Knowledge hub'}
+        </span>
+        <h1 className="mt-2 max-w-2xl font-display text-[26px] font-extrabold leading-tight text-g-navy md:text-4xl">
+          {id ? 'Artikel dan panduan untuk Ayah Bunda' : 'Articles and guides for parents'}
+        </h1>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-g-body md:text-lg">
+          {id ? 'Materi tentang ABA, terapi, dan mendampingi perkembangan anak.' : "On ABA, therapy, and supporting your child's development."}
+        </p>
 
-        {/* Ad: Above resources grid */}
-        {process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES && (
-          <ResponsiveAd
-            adSlot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES}
-            placement="header"
-            className="mb-8"
+        <div className="relative mt-5 max-w-xl">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-g-mut" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={id ? 'Cari topik, misalnya reinforcer' : 'Search a topic, e.g. reinforcer'}
+            aria-label={id ? 'Cari artikel' : 'Search articles'}
+            className="min-h-[52px] w-full rounded-[14px] border-2 border-g-line bg-white pl-12 pr-4 text-base text-g-navy placeholder:text-g-mut focus:border-g-teal focus:outline-none focus:ring-2 focus:ring-g-teal/30"
           />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['all', ...topics].map((tp) => (
+            <button
+              key={tp}
+              type="button"
+              aria-pressed={topic === tp}
+              onClick={() => setTopic(tp)}
+              className={`min-h-[44px] rounded-full border-2 px-4 text-sm ${
+                topic === tp ? 'border-g-teal bg-g-teal-bg font-bold text-g-navy' : 'border-g-line bg-white text-g-navy'
+              }`}
+            >
+              {tp === 'all' ? (id ? 'Semua' : 'All') : tp}
+            </button>
+          ))}
+        </div>
+
+        {process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES && (
+          <ResponsiveAd adSlot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES} placement="header" className="mt-6" />
         )}
 
-        {loading ? (
-          <div className="text-center py-12">
-            <p className="text-gray-500">Loading resources...</p>
-          </div>
-        ) : resources.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {resources.map((resource, index) => (
-              <div key={resource.id}>
-              <Link
-                href={`/cms/${resource.slug}`}
-                  className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden group block"
-              >
-                <div className="p-6">
-                  <h2 className="text-xl font-semibold text-gray-900 mb-2 group-hover:text-blue-600 transition-colors">
-                    {resource.title}
-                  </h2>
-                  {resource.updated_at && (
-                    <p className="text-sm text-gray-500 mb-4">
-                      Updated {new Date(resource.updated_at).toLocaleDateString()}
-                    </p>
-                  )}
-                  <div className="text-gray-600 line-clamp-4">
-                    <div
-                      className="prose prose-sm max-w-none"
-                      dangerouslySetInnerHTML={{
-                        __html: DOMPurify.sanitize(
-                          resource.content_html.substring(0, 200) + '...',
-                          { USE_PROFILES: { html: true } }
-                        ),
-                      }}
-                    />
+        <div className="mt-6">
+          {loading ? (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-44 animate-pulse rounded-[20px] bg-white" />
+              ))}
+            </div>
+          ) : visible.length > 0 ? (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+              {visible.map((resource, index) => {
+                const text = plain(resource.content_html);
+                const minutes = Math.max(1, Math.round(text.split(' ').length / 200));
+                return (
+                  <div key={resource.id} className="contents">
+                    <Link
+                      href={`/cms/${resource.slug}`}
+                      className="group flex flex-col rounded-[20px] border border-g-line bg-white p-5 transition-colors hover:border-g-teal"
+                    >
+                      <span className="text-xs font-bold uppercase tracking-[0.04em] text-g-teal-ink">
+                        {id ? `${minutes} menit baca` : `${minutes} min read`}
+                      </span>
+                      <h2 className="mt-1.5 font-display text-[17px] font-bold leading-snug text-g-navy">{resource.title}</h2>
+                      <p className="mt-2 line-clamp-3 flex-1 text-sm leading-relaxed text-g-mut">{text.slice(0, 220)}</p>
+                      <span className="mt-3 text-sm font-bold text-g-teal-ink underline underline-offset-2">
+                        {id ? 'Baca artikel' : 'Read article'}
+                      </span>
+                      {resource.updated_at && (
+                        <span className="mt-1 text-xs text-g-mut">
+                          {id ? 'Diperbarui' : 'Updated'}{' '}
+                          {new Date(resource.updated_at).toLocaleDateString(id ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                        </span>
+                      )}
+                    </Link>
+                    {(index + 1) % 6 === 0 && process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES && (
+                      <div className="col-span-full">
+                        <ResponsiveAd adSlot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES} placement="inline" />
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-4 text-blue-600 font-medium group-hover:underline">
-                    Read more →
-                  </div>
-                </div>
-              </Link>
-                
-                {/* Ad: Show after every 6 articles (2 rows of 3) */}
-                {(index + 1) % 6 === 0 && process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES && (
-                  <div className="col-span-full mt-8">
-                    <ResponsiveAd
-                      adSlot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES}
-                      placement="inline"
-                    />
-                  </div>
-                )}
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mx-auto max-w-md rounded-[20px] border border-g-line bg-white px-6 py-10 text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-g-teal-bg">
+                <BookOpen className="h-7 w-7 text-g-teal-ink" aria-hidden />
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12 bg-white rounded-lg shadow-sm">
-            <p className="text-gray-500">No resources available yet. Check back soon!</p>
-          </div>
-        )}
-
-        {/* Ad: Before footer */}
-        {process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES && (
-          <ResponsiveAd
-            adSlot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES}
-            placement="footer"
-            className="mt-12"
-          />
-        )}
-
-        <div className="mt-12 pt-8 border-t border-gray-200">
-          <Link href="/">
-            <Button variant="outline">Back to Home</Button>
-          </Link>
+              <h2 className="font-display text-lg font-bold text-g-navy">
+                {resources.length === 0
+                  ? id ? 'Artikel pertama segera hadir' : 'First articles coming soon'
+                  : id ? 'Tidak ada artikel yang cocok' : 'No matching articles'}
+              </h2>
+              <p className="mt-2 text-sm text-g-mut">
+                {resources.length === 0
+                  ? id
+                    ? 'Sementara itu, Ayah Bunda dapat membaca Panduan singkat di dalam setiap sesi.'
+                    : 'Meanwhile, every session has a short Guide inside it.'
+                  : id
+                    ? 'Coba kata kunci lain atau pilih "Semua".'
+                    : 'Try another keyword or choose "All".'}
+              </p>
+            </div>
+          )}
         </div>
+
+        {process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES && (
+          <ResponsiveAd adSlot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RESOURCES} placement="footer" className="mt-12" />
+        )}
       </main>
 
-      <Footer />
+      <LandingFooter />
     </div>
   );
 }

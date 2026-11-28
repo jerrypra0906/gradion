@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserPlus } from 'lucide-react';
+import { ChevronLeft, Minus, Plus, ShieldCheck, X } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader';
-import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
 import { InitialObservationForm } from '@/components/initialObservation/InitialObservationForm';
+import { ObservationWizard } from '@/components/initialObservation/ObservationWizard';
 import { apiClient, ApiResponse, Child, InitialObservationTemplate } from '@/lib/api';
 import {
   IOTemplateJson,
@@ -30,13 +29,16 @@ import { cn } from '@/lib/utils';
 // guessed "never" as a real answer. Old drafts are ignored.
 const DRAFT_VERSION = 'v3';
 
+type Step = 1 | 2 | 3;
+
 type ChildDraft = {
-  step: 1 | 2;
+  step: Step;
   formData: {
     name: string;
     birthdate: string;
     weekly_hours_target: number;
     environment: string;
+    env_places?: string[];
   };
   observations: ObsFlatFormState[];
   activeObsIndex: number;
@@ -48,14 +50,24 @@ const emptyFormData = () => ({
   birthdate: '',
   weekly_hours_target: 3,
   environment: '',
+  env_places: [] as string[],
 });
+
+/** Design B2: everyday places as chips, plus a free note. */
+const ENV_PLACES = {
+  id: ['Rumah', 'Sekolah / daycare', 'Pengasuh', 'Kakek-nenek', 'Tempat terapi'],
+  en: ['Home', 'School / daycare', 'Caregiver', 'Grandparents', 'Therapy centre'],
+} as const;
+
+const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const hasDraftContent = (
   formData: ChildDraft['formData'],
-  step: 1 | 2,
+  step: Step,
   observations: ObsFlatFormState[],
 ) =>
-  step === 2 ||
+  step >= 2 ||
   formData.name.trim() !== '' ||
   formData.environment.trim() !== '' ||
   formData.birthdate !== '' ||
@@ -65,7 +77,10 @@ export function NewChildPageContent() {
   const router = useRouter();
   const { user } = useAuthStore();
   const { t, language } = useTranslation();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<Step>(1);
+  /** Wizard (one question per screen) vs the full checklist. */
+  const [assessmentView, setAssessmentView] = useState<'wizard' | 'list'>('wizard');
+  const [jumpTo, setJumpTo] = useState<{ key: string; nonce: number } | null>(null);
   const [formData, setFormData] = useState(emptyFormData());
   const [template, setTemplate] = useState<IOTemplateJson>(defaultInitialObservationTemplate());
   const [templateLoading, setTemplateLoading] = useState(true);
@@ -74,6 +89,7 @@ export function NewChildPageContent() {
     createEmptyObsFromTemplate(defaultInitialObservationTemplate()),
   ]);
   const [error, setError] = useState('');
+  const [partialBirth, setPartialBirth] = useState<{ y: string; m: string; d: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
   const errorRef = useRef<HTMLDivElement | null>(null);
@@ -113,11 +129,12 @@ export function NewChildPageContent() {
         const draft = JSON.parse(raw) as Partial<ChildDraft>;
         if (draft && typeof draft === 'object') {
           const restoredForm = { ...emptyFormData(), ...(draft.formData || {}) };
+          if (!Array.isArray(restoredForm.env_places)) restoredForm.env_places = [];
           const restoredObs =
             Array.isArray(draft.observations) && draft.observations.length > 0
               ? draft.observations
               : null;
-          const restoredStep = draft.step === 2 ? 2 : 1;
+          const restoredStep: Step = draft.step === 3 ? 3 : draft.step === 2 ? 2 : 1;
 
           if (draft.formData) setFormData(restoredForm);
           if (restoredObs) setObservations(restoredObs);
@@ -215,6 +232,7 @@ export function NewChildPageContent() {
     setDraftRestored(false);
     setDraftSavedAt(null);
     setStep(1);
+    setPartialBirth(null);
     setFormData(emptyFormData());
     setObservations([createEmptyObsFromTemplate(template)]);
     setActiveObsIndex(0);
@@ -232,11 +250,12 @@ export function NewChildPageContent() {
       );
       return;
     }
-    setStep(2);
+    setStep(step === 1 ? 2 : 3);
+    window.scrollTo({ top: 0 });
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     // Re-entry guard: `loading` state updates asynchronously, so a fast double
     // click can pass it twice — the ref blocks the second click synchronously.
     if (loading || submittingRef.current) return;
@@ -268,6 +287,7 @@ export function NewChildPageContent() {
           : `${total} mandatory ${total === 1 ? 'field is' : 'fields are'} still empty. Taking you to the first one.`,
       );
       setActiveObsIndex(first.idx);
+      setJumpTo({ key: first.missing[0], nonce: Date.now() });
       // Let the tab switch render before scrolling to the field inside it.
       window.setTimeout(() => {
         const el = document.getElementById(observationFieldDomId(first.idx, first.missing[0]));
@@ -287,7 +307,12 @@ export function NewChildPageContent() {
         name: formData.name,
         birthdate: formData.birthdate,
         monthly_quota: formData.weekly_hours_target,
-        environment: formData.environment,
+        environment: [
+          formData.env_places.length ? formData.env_places.join(', ') : '',
+          formData.environment.trim(),
+        ]
+          .filter(Boolean)
+          .join('. '),
         lang: language,
         initial_observation,
       });
@@ -311,309 +336,345 @@ export function NewChildPageContent() {
     return null;
   }
 
-  const stepSubtitle =
-    step === 1 ? t('childCreateStep1Subtitle') : t('childCreateStep2Subtitle');
+  const id = language === 'id';
+  const places = ENV_PLACES[id ? 'id' : 'en'];
+  const months = id ? MONTHS_ID : MONTHS_EN;
+  const [bYear, bMonth, bDay] = formData.birthdate ? formData.birthdate.split('-') : ['', '', ''];
+  const setBirth = (y: string, m: string, d: string) => {
+    if (!y || !m || !d) {
+      // Keep partial choices visible until all three are picked.
+      setPartialBirth({ y, m, d });
+      return;
+    }
+    setPartialBirth(null);
+    setFormData({ ...formData, birthdate: `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` });
+  };
+  const by = partialBirth?.y ?? bYear;
+  const bm = partialBirth?.m ?? (bMonth ? String(Number(bMonth)) : '');
+  const bd = partialBirth?.d ?? (bDay ? String(Number(bDay)) : '');
+  const ageText = (() => {
+    if (!formData.birthdate) return null;
+    const b = new Date(formData.birthdate);
+    const now = new Date();
+    let mo = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+    if (now.getDate() < b.getDate()) mo -= 1;
+    if (mo < 0) return null;
+    const y = Math.floor(mo / 12);
+    const m = mo % 12;
+    return id ? `Usia: ${y ? `${y} tahun ` : ''}${m} bulan` : `Age: ${y ? `${y} yr ` : ''}${m} mo`;
+  })();
+  const thisYear = new Date().getFullYear();
+  const childLabel = formData.name.trim() || (id ? 'anak' : 'your child');
+  const selectCls =
+    'min-h-[52px] w-full rounded-[14px] border-2 border-g-line bg-white px-3 text-base text-g-navy focus:border-g-teal focus:outline-none focus:ring-2 focus:ring-g-teal/30';
 
   return (
     <DashboardLayout>
-      <div className="space-y-8">
-        <DashboardPageHeader
-          icon={UserPlus}
-          title={t('addChild')}
-          subtitle={stepSubtitle}
-          action={
-            <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-1 py-1">
-              {([1, 2] as const).map((s) => (
-                <span
-                  key={s}
-                  className={cn(
-                    'rounded-full px-4 py-1.5 text-xs font-semibold transition-colors',
-                    step === s ? 'bg-[#00C1B2] text-[#06302D]' : 'text-white/60',
-                  )}
-                >
-                  {language === 'id' ? `Langkah ${s}` : `Step ${s}`}
-                </span>
-              ))}
+      <div className="mx-auto max-w-xl space-y-4">
+        {/* Top: close, 3-stage path, counter */}
+        {(step < 3 || assessmentView === 'list') && (
+          <>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => (step === 1 ? router.back() : setStep((step - 1) as Step))}
+                className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white"
+                aria-label={step === 1 ? (id ? 'Tutup' : 'Close') : id ? 'Kembali' : 'Back'}
+              >
+                {step === 1 ? <X className="h-6 w-6 text-g-navy" aria-hidden /> : <ChevronLeft className="h-6 w-6 text-g-navy" aria-hidden />}
+              </button>
+              <div className="flex flex-1 gap-1.5" role="progressbar" aria-label={id ? 'Profil anak' : 'Child profile'} aria-valuemin={1} aria-valuemax={3} aria-valuenow={step}>
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className={cn('h-2 flex-1 rounded', n <= step ? 'bg-g-teal' : 'bg-g-line')} />
+                ))}
+              </div>
+              <span className="shrink-0 text-sm font-bold text-g-mut">{step}/3</span>
             </div>
-          }
-        />
-
-        {/* Step progress */}
-        <div className="flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E5E8EB]">
-            <div
-              className="h-full rounded-full bg-[#00C1B2] transition-all duration-300"
-              style={{ width: step === 1 ? '50%' : '100%' }}
-            />
-          </div>
-          <span className="shrink-0 text-sm font-medium text-[#1A2B4C]/60">
-            {step}/2
-          </span>
-        </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+              {[id ? '1 · Profil' : '1 · Profile', id ? '2 · Asesmen awal' : '2 · First assessment', id ? '3 · Sesi pertama' : '3 · First session'].map((label, i) => {
+                const stage = step === 3 ? 2 : 1;
+                return (
+                  <span key={label} className={i + 1 === stage ? 'font-bold text-g-navy' : i + 1 < stage ? 'text-g-teal-ink' : 'text-g-mut'}>
+                    {label}
+                  </span>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         {draftRestored && (
-          <div className="flex flex-col gap-3 rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 rounded-2xl bg-g-amber-bg px-4 py-3 text-sm text-g-amber-ink sm:flex-row sm:items-center sm:justify-between">
             <span>
-              {language === 'id'
+              {id
                 ? 'Draf tersimpan dipulihkan. Anda dapat melanjutkan dari tempat terakhir.'
                 : 'Resumed your saved draft. You can continue where you left off.'}
             </span>
-            <button
-              type="button"
-              onClick={handleDiscardDraft}
-              className="shrink-0 font-semibold text-[#00736C] hover:text-[#005E58] transition-colors"
-            >
-              {language === 'id' ? 'Mulai dari awal' : 'Start over'}
+            <button type="button" onClick={handleDiscardDraft} className="min-h-[44px] shrink-0 font-bold text-g-navy underline underline-offset-2">
+              {id ? 'Mulai dari awal' : 'Start over'}
             </button>
           </div>
         )}
 
-        <DashboardSectionCard
-          title={step === 1 ? t('childCreateStep1Subtitle') : t('childCreateStep2Subtitle')}
-          subtitle={
-            step === 1
-              ? language === 'id'
-                ? 'Informasi dasar anak sebelum observasi awal'
-                : 'Basic child details before the initial observation'
-              : language === 'id'
-                ? 'Lengkapi checklist observasi untuk program ABA'
-                : 'Complete the observation checklist for the ABA program'
-          }
-        >
-          <form onSubmit={step === 1 ? handleNext : handleCreate} className="space-y-6">
-            {error && (
-              <div
-                ref={errorRef}
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-              >
-                {error}
-              </div>
-            )}
+        <form onSubmit={step < 3 ? handleNext : handleCreate} className="space-y-5" noValidate>
+          {error && (
+            <div ref={errorRef} role="alert" className="rounded-2xl bg-g-amber-bg px-4 py-3 text-sm font-bold text-g-danger">
+              {error}
+            </div>
+          )}
 
-            {step === 1 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <p className="sm:col-span-2 -mb-1 text-xs text-[#1A2B4C]/60">
-                  <span className="font-semibold text-red-600">*</span>{' '}
-                  {language === 'id'
-                    ? 'wajib diisi · kolom lain bertanda (Opsional)'
-                    : 'mandatory · other fields are marked (Optional)'}
-                </p>
-                <div className="sm:col-span-2">
-                  <Input
-                    variant="brand"
-                    label={
-                      <>
-                        {t('childName')}
-                        <span className="ml-0.5 font-semibold text-red-600">*</span>
-                      </>
-                    }
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder={t('enterChildName')}
-                  />
-                </div>
-
+          {step === 1 && (
+            <>
+              <h1 className="font-display text-[24px] font-extrabold text-g-navy">{id ? 'Kenalkan anak Anda' : 'Introduce your child'}</h1>
+              <div>
                 <Input
-                  variant="brand"
                   label={
                     <>
-                      {t('birthdate')}
-                      <span className="ml-1.5 text-xs font-normal text-[#1A2B4C]/45">
-                        {language === 'id' ? '(Opsional)' : '(Optional)'}
-                      </span>
+                      {id ? 'Nama anak' : "Child's name"} <span className="text-g-danger">*</span>
                     </>
                   }
-                  type="date"
-                  value={formData.birthdate}
-                  onChange={(e) => setFormData({ ...formData, birthdate: e.target.value })}
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder={t('enterChildName')}
                 />
-
-                <div>
-                  <Input
-                    variant="brand"
-                    label={
-                      <>
-                        {t('weeklyHoursTarget')}
-                        <span className="ml-0.5 font-semibold text-red-600">*</span>
-                      </>
-                    }
-                    type="number"
-                    min={1}
-                    max={40}
-                    value={formData.weekly_hours_target}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        weekly_hours_target: parseInt(e.target.value, 10) || 1,
-                      })
-                    }
-                  />
-                  <p className="mt-1.5 text-sm text-[#1A2B4C]/55">{t('weeklyHoursTargetHelp')}</p>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <Textarea
-                    variant="brand"
-                    label={
-                      <>
-                        {t('environment')}
-                        <span className="ml-1.5 text-xs font-normal text-[#1A2B4C]/45">
-                          {language === 'id' ? '(Opsional)' : '(Optional)'}
-                        </span>
-                      </>
-                    }
-                    value={formData.environment}
-                    onChange={(e) => setFormData({ ...formData, environment: e.target.value })}
-                    placeholder={t('environmentPlaceholder')}
-                  />
-                </div>
+                <p className="mt-1.5 text-[13px] text-g-mut">{id ? 'Nama panggilan sudah cukup.' : 'A nickname is enough.'}</p>
               </div>
-            ) : (
-              <>
-                {templateLoading && (
-                  <div className="h-24 animate-pulse rounded-xl bg-[#E5E8EB]/60" />
-                )}
-
-                <div className="rounded-xl border border-[#00C1B2]/20 bg-[#00C1B2]/5 px-4 py-4 text-sm text-[#1A2B4C]/80">
-                  <div className="mb-2 font-montserrat font-bold text-[#1A2B4C]">
-                    {t('howToFillChecklistTitle')}
-                  </div>
-                  <ul className="list-disc space-y-1.5 pl-5">
-                    <li>
-                      <strong>{language === 'id' ? 'Seberapa sering' : 'How often'}</strong>:{' '}
-                      {t('checklistHowToFrequency')}
-                    </li>
-                    <li>
-                      <strong>{language === 'id' ? 'Seberapa berat' : 'How hard'}</strong>:{' '}
-                      {t('checklistHowToSeverity')}
-                    </li>
-                    <li>
-                      <strong>{language === 'id' ? 'Kontak mata & kepatuhan' : 'Eye contact & compliance'}</strong>:{' '}
-                      {t('checklistHowToPercent')}
-                    </li>
-                    <li>
-                      <strong>{t('attentionSpan')}</strong>: {t('checklistHowToAttention')}
-                    </li>
-                  </ul>
-                </div>
-
-                <div>
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    {observations.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setActiveObsIndex(idx)}
-                        className={cn(
-                          'min-h-[44px] rounded-full border px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/40',
-                          idx === activeObsIndex
-                            ? 'border-[#00C1B2] bg-[#00736C] text-white shadow-md shadow-[#00736C]/20'
-                            : 'border-[#E5E8EB] bg-white text-[#1A2B4C]/70 hover:border-[#00C1B2]/30',
-                        )}
-                      >
-                        OBS {idx + 1}
-                        {showMissing && missingKeysByObs[idx]?.size > 0 && (
-                          <span
-                            className={cn(
-                              'ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold',
-                              idx === activeObsIndex
-                                ? 'bg-white/25 text-white'
-                                : 'bg-red-100 text-red-700',
-                            )}
-                          >
-                            {missingKeysByObs[idx].size}
-                          </span>
-                        )}
-                      </button>
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-bold text-g-navy">
+                  {id ? 'Tanggal lahir' : 'Date of birth'} <span className="font-normal text-g-mut">({id ? 'opsional' : 'optional'})</span>
+                </legend>
+                <div className="grid grid-cols-[1fr_1.6fr_1.2fr] gap-2">
+                  <select aria-label={id ? 'Tanggal' : 'Day'} className={selectCls} value={bd} onChange={(e) => setBirth(by, bm, e.target.value)}>
+                    <option value="">{id ? 'Tgl' : 'Day'}</option>
+                    {Array.from({ length: 31 }, (_, i) => (
+                      <option key={i + 1} value={String(i + 1)}>{i + 1}</option>
                     ))}
-                    {observations.length < 4 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="min-h-[44px]"
-                        onClick={() => {
-                          setObservations((p) => [...p, createEmptyObsFromTemplate(template)]);
-                          setActiveObsIndex(observations.length);
-                        }}
-                      >
-                        + Add OBS
-                      </Button>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#1A2B4C]/50">{t('obsOptionalHelp')}</p>
+                  </select>
+                  <select aria-label={id ? 'Bulan' : 'Month'} className={selectCls} value={bm} onChange={(e) => setBirth(by, e.target.value, bd)}>
+                    <option value="">{id ? 'Bulan' : 'Month'}</option>
+                    {months.map((m, i) => (
+                      <option key={m} value={String(i + 1)}>{m}</option>
+                    ))}
+                  </select>
+                  <select aria-label={id ? 'Tahun' : 'Year'} className={selectCls} value={by} onChange={(e) => setBirth(e.target.value, bm, bd)}>
+                    <option value="">{id ? 'Tahun' : 'Year'}</option>
+                    {Array.from({ length: 19 }, (_, i) => String(thisYear - i)).map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
                 </div>
+                {ageText && <p className="mt-1.5 text-[13px] font-bold text-g-teal-ink">{ageText}</p>}
+              </fieldset>
+              <div className="flex gap-3 rounded-2xl bg-g-teal-bg p-4 text-sm text-g-body">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-g-teal-ink" aria-hidden />
+                <span>
+                  <b className="text-g-navy">{id ? 'Privasi anak terjaga.' : "Your child's privacy is protected."}</b>{' '}
+                  {id
+                    ? 'Gradion tidak meminta nama lengkap, foto, atau diagnosis. Data hanya dipakai untuk menyusun latihan dan bisa Anda hapus kapan saja.'
+                    : 'Gradion does not ask for a full name, photo, or diagnosis. Data is only used to plan practice and you can delete it any time.'}
+                </span>
+              </div>
+            </>
+          )}
 
-                {!templateLoading && (
+          {step === 2 && (
+            <>
+              <h1 className="font-display text-[24px] font-extrabold text-g-navy">
+                {id ? `Kebiasaan latihan ${childLabel}` : `${childLabel}'s practice habits`}
+              </h1>
+              <div>
+                <span id="hrs-lab" className="mb-1.5 block text-sm font-bold text-g-navy">
+                  {id ? 'Target jam latihan mingguan' : 'Weekly practice target'} <span className="text-g-danger">*</span>
+                </span>
+                <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-g-line bg-white p-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, weekly_hours_target: Math.max(1, formData.weekly_hours_target - 1) })}
+                    className="flex h-12 w-12 items-center justify-center rounded-xl bg-g-gray"
+                    aria-label={id ? 'Kurangi satu jam' : 'One hour less'}
+                  >
+                    <Minus className="h-5 w-5" aria-hidden />
+                  </button>
+                  <div className="text-center" aria-labelledby="hrs-lab" aria-live="polite">
+                    <span className="block font-display text-2xl font-extrabold text-g-navy">
+                      {formData.weekly_hours_target} {id ? 'jam' : 'h'}
+                    </span>
+                    <span className="text-[13px] text-g-mut">
+                      ± {Math.round((formData.weekly_hours_target * 60) / 7)} {id ? 'menit per hari' : 'min a day'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, weekly_hours_target: Math.min(40, formData.weekly_hours_target + 1) })}
+                    className="flex h-12 w-12 items-center justify-center rounded-xl bg-g-gray"
+                    aria-label={id ? 'Tambah satu jam' : 'One hour more'}
+                  >
+                    <Plus className="h-5 w-5" aria-hidden />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[13px] text-g-mut">
+                  {id ? '3 jam disarankan untuk awal. Bisa diubah kapan saja bersama terapis.' : '3 hours is a good start. You can change it any time with the therapist.'}
+                </p>
+              </div>
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-bold text-g-navy">
+                  {id ? 'Lingkungan sehari-hari' : 'Everyday settings'} <span className="font-normal text-g-mut">({id ? 'opsional' : 'optional'})</span>
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {places.map((pl) => {
+                    const on = formData.env_places.includes(pl);
+                    return (
+                      <button
+                        key={pl}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            env_places: on ? formData.env_places.filter((x) => x !== pl) : [...formData.env_places, pl],
+                          })
+                        }
+                        className={cn(
+                          'min-h-[44px] rounded-full border-2 px-4 text-sm',
+                          on ? 'border-g-teal bg-g-teal-bg font-bold text-g-navy' : 'border-g-line bg-white text-g-navy',
+                        )}
+                      >
+                        {pl}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Textarea
+                  aria-label={id ? 'Catatan lingkungan' : 'Notes on settings'}
+                  className="mt-3"
+                  value={formData.environment}
+                  onChange={(e) => setFormData({ ...formData, environment: e.target.value })}
+                  placeholder={id ? 'Contoh: rutinitas, pengasuh, pemicu yang sering terjadi…' : 'E.g. routines, caregivers, common triggers…'}
+                />
+              </fieldset>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              {templateLoading && <div className="h-24 animate-pulse rounded-2xl bg-g-line/60" />}
+              {!templateLoading && assessmentView === 'wizard' && (
+                <ObservationWizard
+                  template={template}
+                  language={id ? 'id' : 'en'}
+                  childName={formData.name.trim()}
+                  obs={observations[0] || createEmptyObsFromTemplate(template)}
+                  onChange={(next) => setObservations((prev) => prev.map((o, idx) => (idx === 0 ? next : o)))}
+                  missingKeys={showMissing ? missingKeysByObs[0] : undefined}
+                  jumpTo={jumpTo}
+                  onFinish={() => handleCreate()}
+                  onRestLater={handleSaveDraftAndExit}
+                  onExitStart={() => setStep(2)}
+                  finishing={loading}
+                />
+              )}
+              {!templateLoading && assessmentView === 'list' && (
+                <>
+                  <div>
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                      {observations.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setActiveObsIndex(idx)}
+                          className={cn(
+                            'min-h-[44px] rounded-full border-2 px-4 text-sm font-bold',
+                            idx === activeObsIndex ? 'border-g-teal bg-g-teal-bg text-g-navy' : 'border-g-line bg-white text-g-mut',
+                          )}
+                        >
+                          OBS {idx + 1}
+                          {showMissing && missingKeysByObs[idx]?.size > 0 && (
+                            <span className="ml-1.5 rounded-full bg-g-amber-bg px-1.5 py-0.5 text-[11px] font-bold text-g-danger">
+                              {missingKeysByObs[idx].size}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                      {observations.length < 4 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setObservations((p) => [...p, createEmptyObsFromTemplate(template)]);
+                            setActiveObsIndex(observations.length);
+                          }}
+                        >
+                          + OBS
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-[13px] text-g-mut">{t('obsOptionalHelp')}</p>
+                  </div>
                   <InitialObservationForm
                     template={template}
-                    language={language === 'en' ? 'en' : 'id'}
+                    language={id ? 'id' : 'en'}
                     obs={observations[activeObsIndex] || createEmptyObsFromTemplate(template)}
                     onChange={(next) => {
-                      setObservations((prev) =>
-                        prev.map((o, idx) => (idx === activeObsIndex ? next : o)),
-                      );
+                      setObservations((prev) => prev.map((o, idx) => (idx === activeObsIndex ? next : o)));
                     }}
                     obsIndex={activeObsIndex}
                     missingKeys={showMissing ? missingKeysByObs[activeObsIndex] : undefined}
                   />
-                )}
-              </>
-            )}
+                </>
+              )}
+              {!templateLoading && (
+                <button
+                  type="button"
+                  onClick={() => setAssessmentView(assessmentView === 'wizard' ? 'list' : 'wizard')}
+                  className="mx-auto block min-h-[44px] text-sm font-bold text-g-teal-ink underline underline-offset-2"
+                >
+                  {assessmentView === 'wizard'
+                    ? id ? 'Tampilkan semua butir sekaligus' : 'Show all items at once'
+                    : id ? 'Kembali ke satu pertanyaan per layar' : 'Back to one question per screen'}
+                </button>
+              )}
+            </>
+          )}
 
-            <div className="flex flex-col gap-4 border-t border-[#E5E8EB] pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-xs text-[#1A2B4C]/50">
-                <p>
-                  {draftSavedAt
-                    ? language === 'id'
-                      ? `Tersimpan otomatis ${new Date(draftSavedAt).toLocaleTimeString()}`
-                      : `Auto-saved at ${new Date(draftSavedAt).toLocaleTimeString()}`
-                    : language === 'id'
-                      ? 'Perubahan disimpan otomatis sebagai draf.'
-                      : 'Changes are auto-saved as a draft.'}
-                </p>
-                {step === 2 && (
-                  <p className="mt-1">
-                    {language === 'id'
-                      ? 'Belum yakin? Lewati dulu — kamu bisa isi nanti.'
-                      : 'Not sure? Skip it — you can fill it in later.'}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap justify-end gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (step === 1) router.back();
-                    else setStep(1);
-                  }}
-                  disabled={loading}
-                >
-                  {step === 1 ? t('cancel') : t('back')}
+          {(step < 3 || assessmentView === 'list') && (
+            <div className="space-y-2.5 pt-2">
+              <p className="text-center text-[13px] text-g-mut">
+                {draftSavedAt
+                  ? id
+                    ? `Tersimpan otomatis ${new Date(draftSavedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+                    : `Auto-saved at ${new Date(draftSavedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+                  : id
+                    ? 'Tersimpan otomatis'
+                    : 'Saved automatically'}
+              </p>
+              <Button type="submit" className="w-full" disabled={loading || (step === 3 && templateLoading)}>
+                {step === 1
+                  ? id ? 'Lanjut' : 'Continue'
+                  : step === 2
+                    ? id ? 'Lanjut ke asesmen awal · ± 6 menit' : 'On to the first assessment · about 6 min'
+                    : loading
+                      ? t('creating')
+                      : id ? 'Selesai & buat program' : 'Finish & build the program'}
+              </Button>
+              {step > 1 && (
+                <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setStep((step - 1) as Step)} disabled={loading}>
+                  {id ? 'Kembali' : 'Back'}
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSaveDraftAndExit}
-                  disabled={loading}
-                >
-                  {language === 'id' ? 'Simpan draf & keluar' : 'Save draft & exit'}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="brand"
-                  disabled={loading || (step === 2 && templateLoading)}
-                >
-                  {step === 1 ? t('next') : loading ? t('creating') : t('createChild')}
-                </Button>
-              </div>
+              )}
+              <button
+                type="button"
+                onClick={handleSaveDraftAndExit}
+                disabled={loading}
+                className="block w-full min-h-[44px] text-sm font-bold text-g-teal-ink underline underline-offset-2"
+              >
+                {id ? 'Simpan draf & keluar' : 'Save draft & exit'}
+              </button>
             </div>
-          </form>
-        </DashboardSectionCard>
+          )}
+        </form>
       </div>
     </DashboardLayout>
   );

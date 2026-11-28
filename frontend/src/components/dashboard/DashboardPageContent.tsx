@@ -6,7 +6,9 @@ import {
   BookOpen,
   Calendar,
   ClipboardList,
-  Gauge,
+  Clock,
+  PenLine,
+  Play,
   Plus,
   Sparkles,
   Target,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
+import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
 import { getRoleBadgeClass } from '@/components/dashboard/dashboardBadges';
 import { DashboardTour } from '@/components/dashboard/DashboardTour';
 import { Button } from '@/components/ui/Button';
@@ -54,23 +57,10 @@ const DAY_LABELS = {
   en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
 } as const;
 
-/** Green ≥75% (ready to advance), amber ≥50%, red below — matches the gate. */
-function scoreTone(score: number) {
-  if (score >= 75) return 'bg-[#00C1B2]/15 text-[#00776C]';
-  if (score >= 50) return 'bg-[#FFB900]/20 text-[#8A6100]';
-  return 'bg-red-100 text-red-700';
-}
-
 /** "3" not "3.00", but keeps a meaningful fraction like 2.5. */
 function formatHours(h: number) {
   if (!Number.isFinite(h)) return '0';
   return h % 1 === 0 ? String(h) : String(Number(h.toFixed(2)));
-}
-
-function hoursBarColor(pct: number) {
-  if (pct >= 100) return 'bg-[#00C1B2]';
-  if (pct >= 60) return 'bg-[#FFB900]';
-  return 'bg-red-400';
 }
 
 export function DashboardPageContent() {
@@ -190,237 +180,312 @@ export function DashboardPageContent() {
     setShowTour(false);
   };
 
+  const id = language === 'id';
+  const hour = new Date().getHours();
+  const greeting = id
+    ? hour < 11 ? 'Selamat pagi,' : hour < 15 ? 'Selamat siang,' : hour < 19 ? 'Selamat sore,' : 'Selamat malam,'
+    : hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,';
+  const isParent = user.role === 'parent';
+  const firstTime = isParent && !loading && children.length === 0;
+  const weekPct = totalHoursTarget > 0 ? Math.min(100, Math.round((totalHoursExecuted / totalHoursTarget) * 100)) : 0;
+  const programRows = abaSummary.filter((r) => r.week !== null || r.awaiting_review);
+
   return (
     <DashboardLayout>
-      <div className="space-y-8">
-        {/*
-          A parent on a 390px phone gets one screen before they scroll. It used
-          to hold a badge, a greeting, a marketing line, a role chip and a
-          button that replayed the product tour — while the thing they opened
-          the app to do started ~610px down. Greeting is one line now, and
-          today's practice is the first card.
-        */}
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h1 className="font-montserrat text-xl font-bold tracking-tight text-[#1A2B4C] sm:text-2xl">
-              {t('welcomeBack')}, {user.name}
+      <div className="space-y-4 lg:space-y-6">
+        {/* Greeting: one line, then straight to today's practice. */}
+        <section className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <div>
+            <p className="text-sm text-g-mut">{firstTime ? (id ? 'Selamat datang di Gradion,' : 'Welcome to Gradion,') : greeting}</p>
+            <h1 className="font-display text-[22px] font-extrabold leading-tight text-g-navy lg:text-[28px]">
+              {user.name}
             </h1>
-            {user.role !== 'parent' && (
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold capitalize',
-                  getRoleBadgeClass(user.role),
-                )}
-              >
-                {user.role}
-              </span>
-            )}
           </div>
-
-          {!loading && user.role === 'parent' && todaysChild && (
-            <div className="rounded-2xl border border-[#00C1B2]/30 bg-[#1A2B4C] px-5 py-5 text-white shadow-sm sm:px-6">
-              <div className="text-xs font-semibold uppercase tracking-wide text-[#00C1B2]">
-                {language === 'id' ? 'Latihan hari ini' : "Today's practice"}
-              </div>
-              <div className="mt-1 font-montserrat text-2xl font-bold">{todaysChild.child_name}</div>
-              <div className="mt-1 text-sm text-white/70">
-                {todaysChild.programs.length} {language === 'id' ? 'program' : 'programs'}
-                {todaysChild.session_minutes
-                  ? ` · ${language === 'id' ? 'sekitar' : 'about'} ${todaysChild.session_minutes} ${
-                      language === 'id' ? 'menit' : 'min'
-                    }`
-                  : ''}
-              </div>
-              {/* On navy, full-strength teal with dark ink — the brightest thing here. */}
-              <Link href={weeklyProgramHref} className="mt-4 block">
-                <Button variant="brandOnDark" className="w-full justify-center gap-2">
-                  <Target className="h-4 w-4" aria-hidden />
-                  {language === 'id' ? 'Mulai latihan' : 'Start practice'}
-                </Button>
-              </Link>
-              {/* The paper path stays one tap away, not behind a daily question. */}
-              <Link
-                href={`/dashboard/children/${todaysChild.child_id}/program?print=1`}
-                className="mt-2 block text-center text-xs font-medium text-white/70 underline underline-offset-2 hover:text-white"
-              >
-                {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
-              </Link>
-            </div>
-          )}
-
-          {/*
-            "Did we practise today?" is the question a parent actually opens the
-            app with, and a total in hours cannot answer it. One row per day.
-          */}
-          {!loading && user.role === 'parent' && todaysChild?.practice_days && (
-            <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm">
-              <p className="text-sm text-[#1A2B4C]">
-                {language === 'id' ? 'Minggu ini kamu latihan ' : 'This week you practised '}
-                <strong>
-                  {todaysChild.practice_days.filter(Boolean).length}{' '}
-                  {language === 'id' ? 'dari 7 hari' : 'of 7 days'}
-                </strong>
-                .
-              </p>
-              <div className="mt-3 grid grid-cols-7 gap-1.5">
-                {todaysChild.practice_days.map((done, i) => (
-                  <div key={i} className="min-w-0">
-                    <div className="mb-1 text-center text-[10px] font-medium text-[#1A2B4C]/45">
-                      {DAY_LABELS[language === 'id' ? 'id' : 'en'][i]}
-                    </div>
-                    <div
-                      className={cn(
-                        'h-2.5 rounded-full',
-                        done ? 'bg-[#00C1B2]' : 'border border-dashed border-[#E5E8EB] bg-[#E5E8EB]/40',
-                      )}
-                      title={done ? (language === 'id' ? 'Sudah latihan' : 'Practised') : ''}
-                    />
-                  </div>
-                ))}
-              </div>
-              {typeof todaysChild.sessions_to_gate === 'number' &&
-                todaysChild.sessions_to_gate > 0 && (
-                  <p className="mt-3 text-sm leading-relaxed text-[#1A2B4C]/70">
-                    {language === 'id'
-                      ? `${todaysChild.sessions_to_gate} sesi lagi${
-                          todaysChild.blocking_program_name
-                            ? ` untuk ${todaysChild.blocking_program_name}`
-                            : ''
-                        }, lalu ${todaysChild.child_name} naik tahap.`
-                      : `${todaysChild.sessions_to_gate} more sessions${
-                          todaysChild.blocking_program_name
-                            ? ` for ${todaysChild.blocking_program_name}`
-                            : ''
-                        }, then ${todaysChild.child_name} moves up a stage.`}
-                  </p>
-                )}
-            </div>
+          {!isParent && (
+            <span
+              className={cn(
+                'inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold capitalize',
+                getRoleBadgeClass(user.role),
+              )}
+            >
+              {user.role}
+            </span>
           )}
         </section>
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-40 animate-pulse rounded-2xl border border-[#E5E8EB] bg-white"
-              />
+              <div key={i} className="h-40 animate-pulse rounded-[20px] border border-g-line bg-white" />
             ))}
           </div>
-        ) : (
-          <>
-            {/* Quick actions + modules */}
-            <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-6 shadow-sm shadow-[#1A2B4C]/5">
-                <h3 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
-                  {t('quickActions')}
-                </h3>
-                <p className="mt-1 text-sm text-[#1A2B4C]/60">
-                  Tindakan cepat untuk melanjutkan pekerjaan hari ini.
-                </p>
-                <div className="mt-5 space-y-3">
-                  {user.role === 'parent' && (
-                    <>
-                      {/* Already the hero card when there is exactly one child running a program. */}
-                      {!todaysChild && (
-                        <Link href={weeklyProgramHref} className="block">
-                          <Button variant="brand" className="w-full justify-center gap-2">
-                            <Target className="h-4 w-4" aria-hidden />
-                            {t('abaProgramTitle')}
-                          </Button>
-                        </Link>
+        ) : firstTime ? (
+          /* ---------- B1 · first visit: no child yet ---------- */
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:gap-6">
+            <section className="rounded-[22px] bg-g-navy p-5 text-white lg:col-span-3 lg:p-8">
+              <h2 className="font-display text-[22px] font-extrabold leading-snug lg:text-[28px]">
+                {id ? 'Siapkan program pertama anak Anda' : "Set up your child's first program"}
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-g-navy-soft">
+                {id
+                  ? 'Kenalkan anak dan jawab asesmen awal. Setelah itu, sesi pertama 5 menit langsung siap. Total ± 8 menit, bisa dicicil.'
+                  : 'Introduce your child and answer the first assessment. Then a 5-minute first session is ready. About 8 minutes in total, and you can pause.'}
+              </p>
+              <Link href="/dashboard/children/new" className="mt-5 block lg:max-w-xs">
+                <Button variant="amber" className="w-full">
+                  {id ? 'Kenalkan anak' : 'Introduce your child'}
+                </Button>
+              </Link>
+            </section>
+            <section className="lg:col-span-2">
+              <h2 className="mb-3 font-display text-[17px] font-bold text-g-navy">
+                {id ? 'Perjalanan Anda di Gradion' : 'Your path in Gradion'}
+              </h2>
+              <ol className="space-y-2.5">
+                {[
+                  [id ? 'Kenalkan anak' : 'Introduce your child', id ? 'Sekarang · ± 1 menit' : 'Now · about 1 min'],
+                  [id ? 'Asesmen awal' : 'First assessment', id ? '22 pertanyaan ketuk · ± 6 menit · bisa dicicil' : '22 tap questions · about 6 min · can pause'],
+                  [id ? 'Sesi pertama langsung siap' : 'First session ready', id ? '5 menit, disusun dari jawaban Anda' : '5 minutes, built from your answers'],
+                ].map(([title, sub], i) => (
+                  <li
+                    key={title}
+                    className={cn(
+                      'flex items-center gap-3 rounded-2xl border bg-white p-4',
+                      i === 0 ? 'border-2 border-g-amber' : 'border-g-line',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-sm font-extrabold',
+                        i === 0 ? 'bg-g-amber text-g-navy' : 'bg-g-gray text-g-gray-ink',
                       )}
-                      <Link href="/dashboard/children/new" className="block">
-                        <Button variant="outline" className="w-full justify-center gap-2">
-                          <Users className="h-4 w-4" aria-hidden />
-                          {t('addChild')}
-                        </Button>
-                      </Link>
-                    </>
-                  )}
-                  {isClinicalStaff(user.role) && (
-                    <>
-                      <Link href="/dashboard/logs/new" className="block">
-                        <Button variant="brand" className="w-full justify-center gap-2">
-                          <Plus className="h-4 w-4" aria-hidden />
-                          {t('recordSession')}
-                        </Button>
-                      </Link>
-                      {pendingLogs.length > 0 && (
-                        <Link href="/dashboard/logs?status=pending" className="block">
-                          <Button variant="outline" className="w-full justify-center gap-2">
-                            <ClipboardList className="h-4 w-4" aria-hidden />
-                            {t('reviewLogs')} ({pendingLogs.length})
-                          </Button>
-                        </Link>
-                      )}
-                    </>
-                  )}
-                  {user.role === 'admin' && (
-                    <Link href="/dashboard/admin/analytics" className="block">
-                      <Button variant="brand" className="w-full justify-center gap-2">
-                        <Sparkles className="h-4 w-4" aria-hidden />
-                        {t('analytics')}
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-6 shadow-sm shadow-[#1A2B4C]/5">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-4">
-                    <div className="rounded-xl bg-[#00C1B2]/10 p-3">
-                      <BookOpen className="h-6 w-6 text-[#00C1B2]" aria-hidden />
-                    </div>
+                    >
+                      {i + 1}
+                    </span>
                     <div>
-                      <h3 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
-                        {t('modules')}
-                      </h3>
-                      <p className="mt-1 text-sm leading-relaxed text-[#1A2B4C]/60">
-                        {t('modulesDashboardBlurb')}
-                      </p>
+                      <p className="font-bold text-g-navy">{title}</p>
+                      <p className="text-sm text-g-mut">{sub}</p>
                     </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+            {/* ---------- main column ---------- */}
+            <div className="space-y-4 lg:col-span-2 lg:space-y-6">
+              {isParent && todaysChild && (
+                <section className="flex flex-col gap-3 rounded-[22px] bg-g-navy p-5 text-white lg:p-7">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-bold uppercase tracking-[0.04em] text-[#BFE9E2]">
+                      {id ? 'Latihan hari ini' : "Today's practice"} · {todaysChild.child_name}
+                    </span>
+                    {todaysChild.session_minutes ? (
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-g-teal px-2.5 py-1 text-xs font-bold text-g-navy">
+                        ± {todaysChild.session_minutes} {id ? 'menit' : 'min'}
+                      </span>
+                    ) : null}
                   </div>
-                </div>
-                <div className="mt-5">
-                  <Link href="/dashboard/modules">
-                    <Button variant="outline" size="sm">
-                      {t('viewAll')}
+                  <h2 className="font-display text-[19px] font-bold leading-snug lg:text-2xl">
+                    {todaysChild.programs[0]?.program_name ?? todaysChild.child_name}
+                  </h2>
+                  <p className="text-sm text-g-navy-soft">
+                    {todaysChild.programs.length} {id ? 'program hari ini. Boleh berhenti kapan saja, setiap trial tetap tercatat.' : 'programs today. Stop any time; every trial is saved.'}
+                  </p>
+                  <Link href={weeklyProgramHref} className="block lg:max-w-xs">
+                    <Button variant="amber" className="w-full">
+                      {id ? 'Mulai latihan' : 'Start practice'}
                     </Button>
                   </Link>
-                </div>
-              </div>
-            </section>
-            {/* Stats */}
-            <section>
-              <h2 className="sr-only">Ringkasan</h2>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {/* The paper path stays one tap away. */}
+                  <Link
+                    href={`/dashboard/children/${todaysChild.child_id}/program?print=1`}
+                    className="text-center text-sm font-bold text-[#BFE9E2] underline underline-offset-2 hover:text-white lg:text-left"
+                  >
+                    {id ? 'Pakai lembar cetak' : 'Use the printed sheet'}
+                  </Link>
+                </section>
+              )}
+
+              {/* Weekly home program — status per program, not a score. */}
+              {programRows.length > 0 && (
+                <section className="rounded-[20px] border border-g-line bg-white p-4 sm:p-6">
+                  <div className="flex items-start justify-between gap-3 pb-1">
+                    <h2 className="font-display text-[17px] font-bold text-g-navy">{t('abaProgramTitle')}</h2>
+                    <Link href={weeklyProgramHref} className="shrink-0 text-sm font-bold text-g-teal-ink underline underline-offset-2">
+                      {id ? 'Lihat semua' : 'View all'}
+                    </Link>
+                  </div>
+                  {programRows.map((row) => {
+                    const pct = row.hours_target > 0 ? Math.round((row.hours_executed / row.hours_target) * 100) : 0;
+                    return (
+                      <div key={row.child_id} className="mt-3">
+                        {programRows.length > 1 && (
+                          <div className="flex items-center justify-between gap-3 pt-2 text-sm">
+                            <Link href={`/dashboard/children/${row.child_id}`} className="font-bold text-g-navy hover:text-g-teal-ink">
+                              {row.child_name}
+                            </Link>
+                            <span className="text-g-mut">
+                              {formatHours(row.hours_executed)} / {row.hours_target} {id ? 'jam' : 'h'} ({pct}%)
+                            </span>
+                          </div>
+                        )}
+                        {row.awaiting_review ? (
+                          <p className="mt-2 rounded-xl bg-g-amber-bg px-3 py-2.5 text-sm text-g-amber-ink">
+                            {id ? 'Program mingguan sedang ditinjau tim Gradion.' : 'The weekly program is being reviewed by the Gradion team.'}
+                          </p>
+                        ) : row.programs.length === 0 ? (
+                          <p className="mt-2 text-sm text-g-mut">{id ? 'Belum ada program mingguan.' : 'No weekly program yet.'}</p>
+                        ) : (
+                          <ul>
+                            {row.programs.map((p, i) => {
+                              const done = p.executions > 0;
+                              const href = `/dashboard/children/${row.child_id}/program`;
+                              return (
+                                <li key={p.program_id} className="border-b border-g-line last:border-b-0">
+                                  <Link href={href} className="flex items-center gap-3 py-3">
+                                    <span
+                                      className={cn(
+                                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
+                                        i === 0 ? 'bg-g-amber-bg text-g-amber-ink' : 'bg-g-gray text-g-gray-ink',
+                                      )}
+                                    >
+                                      <Play className="h-4 w-4" aria-hidden />
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block font-bold text-g-navy">{p.program_name}</span>
+                                      <span className="block text-sm text-g-mut">
+                                        {id ? `Dijalankan ${p.executions}× minggu ini` : `Practised ${p.executions}× this week`}
+                                      </span>
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        'shrink-0 rounded-full px-2.5 py-1 text-xs font-bold',
+                                        done ? 'bg-g-teal-bg text-g-teal-ink' : 'bg-g-gray text-g-gray-ink',
+                                      )}
+                                    >
+                                      {done ? (id ? 'Sudah' : 'Done') : id ? 'Belum' : 'Not yet'}
+                                    </span>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
+              {/* Staff: quick actions and recent children stay, in the new card style. */}
+              {!isParent && (
+                <DashboardSectionCard title={t('quickActions')}>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {isClinicalStaff(user.role) && (
+                      <>
+                        <Link href="/dashboard/logs/new">
+                          <Button className="w-full">
+                            <Plus className="h-4 w-4" aria-hidden />
+                            {t('recordSession')}
+                          </Button>
+                        </Link>
+                        {pendingLogs.length > 0 && (
+                          <Link href="/dashboard/logs?status=pending">
+                            <Button variant="outline" className="w-full">
+                              <ClipboardList className="h-4 w-4" aria-hidden />
+                              {t('reviewLogs')} ({pendingLogs.length})
+                            </Button>
+                          </Link>
+                        )}
+                      </>
+                    )}
+                    {user.role === 'admin' && (
+                      <Link href="/dashboard/admin/analytics">
+                        <Button className="w-full">
+                          <Sparkles className="h-4 w-4" aria-hidden />
+                          {t('analytics')}
+                        </Button>
+                      </Link>
+                    )}
+                    <Link href="/dashboard/modules">
+                      <Button variant="outline" className="w-full">
+                        <BookOpen className="h-4 w-4" aria-hidden />
+                        {t('modules')}
+                      </Button>
+                    </Link>
+                  </div>
+                </DashboardSectionCard>
+              )}
+
+              {!isParent && children.length > 0 && (
+                <DashboardSectionCard
+                  title={t('children')}
+                  noPadding
+                  action={
+                    children.length > 5 ? (
+                      <Link href="/dashboard/children" className="text-sm font-bold text-g-teal-ink underline underline-offset-2">
+                        {t('viewAll')}
+                      </Link>
+                    ) : undefined
+                  }
+                >
+                  <div className="mt-2 divide-y divide-g-line">
+                    {children.slice(0, 5).map((child) => (
+                      <Link
+                        key={child.id}
+                        href={`/dashboard/children/${child.id}`}
+                        className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-g-bg sm:px-6"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-g-navy">{child.name}</p>
+                          {child.parent && (
+                            <p className="truncate text-sm text-g-mut">
+                              {child.parent.name}
+                              {child.parent.email ? ` · ${child.parent.email}` : ''}
+                            </p>
+                          )}
+                        </div>
+                        <span className="hidden shrink-0 text-sm text-g-mut sm:block">{child.diagnosis || t('noDiagnosis')}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </DashboardSectionCard>
+              )}
+            </div>
+
+            {/* ---------- side column ---------- */}
+            <div className="space-y-4 lg:space-y-6">
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:gap-4">
                 <DashboardStatCard
                   value={children.length}
-                  label={user.role === 'parent' ? t('myChildren') : t('children')}
+                  label={isParent ? (id ? 'Anak saya' : 'My children') : t('children')}
                   icon={Users}
                   href="/dashboard/children"
                 />
-
-                {user.role === 'parent' && (
-                  <DashboardStatCard
-                    value={`${formatHours(totalHoursExecuted)}/${totalHoursTarget}h`}
-                    label={language === 'id' ? 'Jam latihan minggu ini' : 'Practice hours this week'}
-                    icon={Gauge}
-                    accent="gold"
-                    href="/dashboard/children"
-                  />
-                )}
-
-                {isClinicalStaff(user.role) && (
-                  <>
-                    <DashboardStatCard
-                      value={sessions.length}
-                      label={t('recentSessions')}
-                      icon={Calendar}
-                      accent="navy"
-                    />
+                {isParent ? (
+                  <div className="rounded-[20px] border border-g-line bg-white p-4 sm:p-5">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-g-amber-bg">
+                      <Clock className="h-5 w-5 text-g-amber-ink" aria-hidden />
+                    </span>
+                    <p className="mt-3 font-display text-[24px] font-extrabold leading-none text-g-navy">
+                      {formatHours(totalHoursExecuted)} / {totalHoursTarget} {id ? 'jam' : 'h'}
+                    </p>
+                    <p className="mt-1.5 text-sm text-g-mut">{id ? 'Latihan minggu ini' : 'Practice this week'}</p>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-g-line">
+                      <div
+                        className="h-full rounded-full bg-g-teal"
+                        style={{ width: `${Math.max(weekPct, 2)}%` }}
+                        role="progressbar"
+                        aria-valuenow={weekPct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  isClinicalStaff(user.role) && (
                     <DashboardStatCard
                       value={pendingLogs.length}
                       label={t('pendingLogs')}
@@ -428,185 +493,69 @@ export function DashboardPageContent() {
                       accent="gold"
                       href={pendingLogs.length > 0 ? '/dashboard/logs?status=pending' : undefined}
                     />
-                  </>
+                  )
+                )}
+                {isClinicalStaff(user.role) && (
+                  <DashboardStatCard value={sessions.length} label={t('recentSessions')} icon={Calendar} accent="navy" />
                 )}
               </div>
-            </section>
 
-            {/* Weekly home program (ABA): per-program scores + hours vs target */}
-            {abaSummary.length > 0 && (
-              <section className="space-y-4">
-                <div className="flex items-center justify-between gap-4">
-                  <h2 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
-                    {t('abaProgramTitle')}
-                  </h2>
-                  <Link
-                    href="/dashboard/children"
-                    className="text-sm font-semibold text-[#00736C] hover:text-[#005E58]"
-                  >
-                    {t('viewAll')}
-                  </Link>
-                </div>
-
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                  {abaSummary.map((row) => {
-                    const pct =
-                      row.hours_target > 0
-                        ? Math.round((row.hours_executed / row.hours_target) * 100)
-                        : 0;
-                    return (
-                      <div
-                        key={row.child_id}
-                        className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#1A2B4C]/5"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <Link
-                            href={`/dashboard/children/${row.child_id}`}
-                            className="font-montserrat text-base font-bold text-[#1A2B4C] hover:text-[#00736C]"
-                          >
-                            {row.child_name}
-                          </Link>
-                          {row.avg_score_pct !== null && (
-                            <span
-                              className={cn(
-                                'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                                scoreTone(row.avg_score_pct),
-                              )}
-                            >
-                              {language === 'id' ? 'Rata-rata' : 'Average'} {row.avg_score_pct}%
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Hours target vs reality */}
-                        <div className="mt-4">
-                          <div className="mb-1.5 flex items-center justify-between text-sm">
-                            <span className="text-[#1A2B4C]/70">
-                              {language === 'id'
-                                ? 'Jam latihan vs target'
-                                : 'Practice hours vs target'}
-                            </span>
-                            <span className="font-semibold text-[#1A2B4C]">
-                              {formatHours(row.hours_executed)} / {row.hours_target}h ({pct}%)
-                            </span>
-                          </div>
-                          <div className="h-2 overflow-hidden rounded-full bg-[#E5E8EB]">
-                            <div
-                              className={cn('h-full rounded-full transition-all', hoursBarColor(pct))}
-                              style={{ width: `${Math.min(pct, 100)}%` }}
-                              role="progressbar"
-                              aria-valuenow={pct}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Per-program scores */}
-                        <div className="mt-4">
-                          {row.awaiting_review ? (
-                            <p className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-xs text-[#1A2B4C]">
-                              {language === 'id'
-                                ? 'Program mingguan sedang ditinjau admin.'
-                                : 'The weekly program is awaiting admin review.'}
-                            </p>
-                          ) : row.programs.length === 0 ? (
-                            <p className="text-xs text-[#1A2B4C]/55">
-                              {language === 'id'
-                                ? 'Belum ada program mingguan.'
-                                : 'No weekly program yet.'}
-                            </p>
-                          ) : (
-                            <ul className="space-y-2">
-                              {row.programs.map((p) => (
-                                <li
-                                  key={p.program_id}
-                                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 px-3 py-2"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="truncate text-sm font-medium text-[#1A2B4C]">
-                                      {p.program_name}
-                                    </div>
-                                    <div className="text-xs text-[#1A2B4C]/55">
-                                      {language === 'id' ? 'Dijalankan' : 'Practised'} {p.executions}×
-                                      {p.trials > 0
-                                        ? ` · ${p.trials} ${language === 'id' ? 'trial' : 'trials'}`
-                                        : ''}
-                                    </div>
-                                  </div>
-                                  <span
-                                    className={cn(
-                                      'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                                      p.score_pct === null
-                                        ? 'bg-[#E5E8EB] text-[#1A2B4C]/60'
-                                        : scoreTone(p.score_pct),
-                                    )}
-                                  >
-                                    {p.score_pct === null
-                                      ? language === 'id'
-                                        ? 'Belum'
-                                        : 'Not yet'
-                                      : `${p.score_pct}%`}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
+              {/* "Did we practise today?" — one dot per day. */}
+              {isParent && todaysChild?.practice_days && (
+                <section className="rounded-[20px] border border-g-line bg-white p-4 sm:p-5">
+                  <p className="text-sm text-g-navy">
+                    {id ? 'Minggu ini latihan ' : 'This week: practised '}
+                    <strong>
+                      {todaysChild.practice_days.filter(Boolean).length} {id ? 'dari 7 hari' : 'of 7 days'}
+                    </strong>
+                  </p>
+                  <div className="mt-3 grid grid-cols-7 gap-1.5">
+                    {todaysChild.practice_days.map((done, i) => (
+                      <div key={i} className="min-w-0 text-center">
+                        <div className="mb-1 text-[11px] text-g-mut">{DAY_LABELS[id ? 'id' : 'en'][i]}</div>
+                        <div
+                          className={cn('mx-auto h-2.5 rounded-full', done ? 'bg-g-teal' : 'bg-g-line')}
+                          title={done ? (id ? 'Sudah latihan' : 'Practised') : ''}
+                        />
                       </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-          </>
-        )}
+                    ))}
+                  </div>
+                  {typeof todaysChild.sessions_to_gate === 'number' && todaysChild.sessions_to_gate > 0 && (
+                    <p className="mt-3 text-sm leading-relaxed text-g-mut">
+                      {id
+                        ? `${todaysChild.sessions_to_gate} sesi lagi${todaysChild.blocking_program_name ? ` untuk ${todaysChild.blocking_program_name}` : ''}, lalu ${todaysChild.child_name} naik tahap.`
+                        : `${todaysChild.sessions_to_gate} more sessions${todaysChild.blocking_program_name ? ` for ${todaysChild.blocking_program_name}` : ''}, then ${todaysChild.child_name} moves up a stage.`}
+                    </p>
+                  )}
+                </section>
+              )}
 
-        {/* Recent children */}
-        {!loading && children.length > 0 && (
-          <section className="rounded-2xl border border-[#E5E8EB] bg-white shadow-sm shadow-[#1A2B4C]/5">
-            <div className="flex items-center justify-between gap-4 border-b border-[#E5E8EB] px-6 py-5">
-              <h3 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
-                {user.role === 'parent' ? t('myChildren') : t('children')}
-              </h3>
-              {children.length > 5 && (
-                <Link href="/dashboard/children">
-                  <Button variant="outline" size="sm">
-                    {t('viewAll')}
-                  </Button>
-                </Link>
+              {isParent && (
+                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
+                  <Link href="/dashboard/logs/new">
+                    <Button variant="outline" size="sm" className="w-full">
+                      <PenLine className="h-5 w-5" aria-hidden />
+                      {id ? 'Catat aktivitas' : 'Log activity'}
+                    </Button>
+                  </Link>
+                  <Link href="/dashboard/modules">
+                    <Button variant="outline" size="sm" className="w-full">
+                      <BookOpen className="h-5 w-5" aria-hidden />
+                      {id ? 'Modul belajar' : 'Learning modules'}
+                    </Button>
+                  </Link>
+                  {!todaysChild && (
+                    <Link href={weeklyProgramHref} className="col-span-2 lg:col-span-1">
+                      <Button size="sm" className="w-full">
+                        <Target className="h-5 w-5" aria-hidden />
+                        {t('abaProgramTitle')}
+                      </Button>
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
-            <div className="divide-y divide-[#E5E8EB]">
-              {children.slice(0, 5).map((child) => (
-                <Link
-                  key={child.id}
-                  href={`/dashboard/children/${child.id}`}
-                  className="group flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FDF8F1]"
-                >
-                  <div className="min-w-0">
-                    <h4 className="font-semibold text-[#1A2B4C] group-hover:text-[#00736C] transition-colors">
-                      {child.name}
-                    </h4>
-                    <p className="mt-0.5 text-sm text-[#1A2B4C]/55">
-                      {t('quotaLabel')}: {child.used_sessions}/{child.monthly_quota}{' '}
-                      {t('sessionsLabel')}
-                    </p>
-                    {user.role !== 'parent' && child.parent && (
-                      <p className="mt-0.5 truncate text-xs text-[#1A2B4C]/50">
-                        <span className="font-medium text-[#00736C]">Parent:</span>{' '}
-                        {child.parent.name}
-                        {child.parent.email ? ` · ${child.parent.email}` : ''}
-                      </p>
-                    )}
-                  </div>
-                  <div className="hidden shrink-0 text-sm text-[#1A2B4C]/45 sm:block">
-                    {child.diagnosis || t('noDiagnosis')}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
+          </div>
         )}
       </div>
 

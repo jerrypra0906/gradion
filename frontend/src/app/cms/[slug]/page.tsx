@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { PublicHeader } from '@/components/layout/PublicHeader';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -109,7 +110,7 @@ export default function CMSPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-g-bg font-sans">
         {isAuthenticated && user && <DashboardLayout><div className="text-center py-12">Loading...</div></DashboardLayout>}
         {!isAuthenticated && (
           <div className="max-w-4xl mx-auto px-4 py-8">
@@ -122,7 +123,7 @@ export default function CMSPage() {
 
   if (error || !content) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-g-bg font-sans">
         {isAuthenticated && user ? (
           <DashboardLayout>
             <div className="max-w-4xl mx-auto px-4 py-8">
@@ -310,26 +311,8 @@ export default function CMSPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-        <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="text-xl font-bold text-blue-600">
-                {siteName}
-              </Link>
-            </div>
-            <div className="flex items-center space-x-4">
-              <Link href="/login">
-                <Button variant="outline" size="sm">Sign In</Button>
-              </Link>
-              <Link href="/register">
-                <Button size="sm">Get Started</Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
+    <div className="min-h-screen bg-g-bg font-sans">
+        <PublicHeader />
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         {contentWrapper}
       </main>

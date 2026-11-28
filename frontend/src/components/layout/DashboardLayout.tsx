@@ -1,12 +1,23 @@
 'use client';
 
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/authStore';
-import { Button } from '@/components/ui/Button';
+import {
+  BarChart3,
+  BookOpen,
+  Home,
+  LogOut,
+  Menu,
+  PenLine,
+  Target,
+  User,
+  UserCircle,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { BannerStrip } from '@/components/BannerStrip';
-import { Footer } from './Footer';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { GradionLogo } from '@/components/landing/GradionLogo';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -17,6 +28,8 @@ import type { TranslationKey } from '@/lib/translations';
 interface DashboardLayoutProps {
   children: ReactNode;
 }
+
+type NavItem = { href: string; label: string; icon: LucideIcon };
 
 type AdminMenuItem = {
   href: string;
@@ -75,35 +88,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAuthenticated, logout, fetchCurrentUser } = useAuthStore();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
-  const adminMenuRef = useRef<HTMLDivElement>(null);
   const isAdmin = user?.role === 'admin';
   const adminMenuGroups = buildAdminMenuGroups(t);
-
-  useEffect(() => {
-    if (!adminMenuOpen) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (adminMenuRef.current && !adminMenuRef.current.contains(event.target as Node)) {
-        setAdminMenuOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setAdminMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [adminMenuOpen]);
 
   const isAdminPathActive = (href: string) => {
     if (href === '/dashboard/admin/subscriptions/plans') {
@@ -111,10 +99,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
-
-  const isAnyAdminPathActive = adminMenuGroups.some((group) =>
-    group.items.some((item) => isAdminPathActive(item.href)),
-  );
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -136,21 +120,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     router.push('/');
   };
 
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return 'bg-[#FFB900]/15 text-[#1A2B4C] border border-[#FFB900]/30';
-      case 'therapist':
-        return 'bg-[#00C1B2]/10 text-[#00736C] border border-[#00C1B2]/25';
-      case 'consultant':
-        return 'bg-[#1A2B4C]/8 text-[#1A2B4C] border border-[#1A2B4C]/15';
-      case 'parent':
-        return 'bg-[#00C1B2]/10 text-[#00736C] border border-[#00C1B2]/25';
-      default:
-        return 'bg-[#E5E8EB] text-[#1A2B4C]/70 border border-[#E5E8EB]';
-    }
-  };
-
   const bannerAudience: BannerAudience =
     user.role === 'parent'
       ? 'parents'
@@ -158,298 +127,266 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         ? 'therapists'
         : 'all';
 
-  const showClinicalNav =
-    user.role === 'parent' ||
-    user.role === 'therapist' ||
-    user.role === 'consultant' ||
-    user.role === 'admin';
+  const isParent = user.role === 'parent';
+  const isStaff = !isParent && !isAdmin;
+  const id = language === 'id';
 
   const isActive = (href: string) => {
-    if (href === '/dashboard') {
-      return pathname === '/dashboard';
-    }
-    return pathname.startsWith(href);
+    if (href === '/dashboard') return pathname === '/dashboard';
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const desktopLinkClass = (href: string) =>
-    cn(
-      'inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors',
-      isActive(href)
-        ? 'border-[#00C1B2] text-[#1A2B4C]'
-        : 'border-transparent text-[#1A2B4C]/55 hover:border-[#E5E8EB] hover:text-[#1A2B4C]',
-    );
+  /** The five destinations from the design's bottom tab bar. */
+  const primaryNav: NavItem[] = [
+    { href: '/dashboard', label: id ? 'Beranda' : 'Home', icon: Home },
+    { href: '/dashboard/children', label: id ? 'Anak' : 'Children', icon: User },
+    {
+      href: '/dashboard/logs',
+      label: isParent ? (id ? 'Catatan' : 'Notes') : t('activityLogs'),
+      icon: PenLine,
+    },
+    { href: '/dashboard/reports', label: id ? 'Laporan' : 'Reports', icon: BarChart3 },
+    { href: '/dashboard/profile', label: id ? 'Profil' : 'Profile', icon: UserCircle },
+  ];
 
-  const mobileLinkClass = (href: string) =>
-    cn(
-      'block pl-3 pr-4 py-2 border-l-4 text-base font-medium transition-colors',
-      isActive(href)
-        ? 'bg-[#00C1B2]/10 border-[#00C1B2] text-[#1A2B4C]'
-        : 'border-transparent text-[#1A2B4C]/70 hover:bg-[#FDF8F1] hover:border-[#E5E8EB]',
+  const secondaryNav: NavItem[] = [
+    { href: '/dashboard/modules', label: id ? 'Modul belajar' : 'Learning modules', icon: BookOpen },
+    ...(isStaff ? [{ href: '/dashboard/goals', label: t('goals'), icon: Target }] : []),
+  ];
+
+  // Bottom tabs: parents get the design's five. Staff and admin swap "Profil"
+  // for "Menu", which opens a sheet holding everything else.
+  const bottomNav = isParent ? primaryNav : primaryNav.slice(0, 4);
+
+  // The guided session runs full-screen with its own sticky footer; a tab bar
+  // under a one-tap trial button invites mis-taps.
+  // Same for add-child + assessment: a focused flow with its own footer (design B2/B3).
+  const focusMode = pathname.includes('/aba-program') || pathname === '/dashboard/children/new';
+
+  const initials = (user.name || '?').trim().charAt(0).toUpperCase();
+  const roleLabel =
+    user.role === 'parent' ? (id ? 'Orang tua' : 'Parent') : user.role.charAt(0).toUpperCase() + user.role.slice(1);
+
+  const sideLink = (item: NavItem) => {
+    const Icon = item.icon;
+    const active = isActive(item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[15px] transition-colors',
+          active
+            ? 'bg-g-teal-bg font-bold text-g-navy'
+            : 'font-medium text-g-mut hover:bg-g-bg hover:text-g-navy',
+        )}
+      >
+        <Icon className={cn('h-5 w-5 shrink-0', active ? 'text-g-teal-ink' : '')} aria-hidden />
+        {item.label}
+      </Link>
     );
+  };
 
   return (
-    <div className="min-h-screen bg-[#FDF8F1] flex flex-col">
-      <nav className="bg-white border-b border-[#E5E8EB] shadow-sm shadow-[#1A2B4C]/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 md:h-[4.25rem]">
-            <div className="flex items-center min-w-0">
-              <Link href="/dashboard" className="flex-shrink-0 rounded-lg -ml-1 px-1 py-1 transition-opacity hover:opacity-85">
-                <GradionLogo size="md" />
-              </Link>
-              {/* Desktop menu */}
-              <div className="hidden md:ml-8 md:flex md:space-x-8">
-                <Link href="/dashboard" className={desktopLinkClass('/dashboard')}>
-                  {t('dashboard')}
-                </Link>
-                <Link href="/dashboard/children" className={desktopLinkClass('/dashboard/children')}>
-                  {t('children')}
-                </Link>
-                {showClinicalNav && (
-                  <Link href="/dashboard/logs" className={desktopLinkClass('/dashboard/logs')}>
-                    {user.role === 'parent' ? t('myLogs') : t('activityLogs')}
-                  </Link>
-                )}
-                {showClinicalNav && (
-                  <Link href="/dashboard/reports" className={desktopLinkClass('/dashboard/reports')}>
-                    {t('reports')}
-                  </Link>
-                )}
-                {showClinicalNav && user.role !== 'parent' && !isAdmin && (
-                  <Link href="/dashboard/goals" className={desktopLinkClass('/dashboard/goals')}>
-                    {t('goals')}
-                  </Link>
-                )}
-                {user.role !== 'parent' && !isAdmin && (
-                  <Link href="/dashboard/modules" className={desktopLinkClass('/dashboard/modules')}>
-                    {t('modules')}
-                  </Link>
-                )}
-                <Link href="/dashboard/profile" className={desktopLinkClass('/dashboard/profile')}>
-                  {t('profile')}
-                </Link>
-                {isAdmin && (
-                  <div className="relative" ref={adminMenuRef}>
-                    <button
-                      type="button"
-                      aria-haspopup="menu"
-                      aria-expanded={adminMenuOpen}
+    <div className="min-h-screen bg-g-bg font-sans text-g-navy lg:flex">
+      {/* ---------- Desktop sidebar ---------- */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[264px] lg:shrink-0 lg:flex-col lg:border-r lg:border-g-line lg:bg-white">
+        <div className="px-5 pb-4 pt-6">
+          <Link href="/dashboard" className="inline-flex rounded-lg transition-opacity hover:opacity-85">
+            <GradionLogo size="sm" />
+          </Link>
+        </div>
+        <nav aria-label={id ? 'Navigasi utama' : 'Main navigation'} className="flex-1 overflow-y-auto px-3 pb-4">
+          <div className="space-y-1">{primaryNav.map(sideLink)}</div>
+          <p className="mb-2 mt-6 px-3 text-xs font-bold uppercase tracking-[0.04em] text-g-mut">
+            {id ? 'Belajar' : 'Learn'}
+          </p>
+          <div className="space-y-1">{secondaryNav.map(sideLink)}</div>
+          {isAdmin &&
+            adminMenuGroups.map((group) => (
+              <div key={group.title}>
+                <p className="mb-2 mt-6 px-3 text-xs font-bold uppercase tracking-[0.04em] text-g-mut">
+                  {group.title}
+                </p>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
                       className={cn(
-                        'inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors',
-                        isAnyAdminPathActive
-                          ? 'border-[#00C1B2] text-[#1A2B4C]'
-                          : 'border-transparent text-[#1A2B4C]/55 hover:border-[#E5E8EB] hover:text-[#1A2B4C]',
+                        'block rounded-lg px-3 py-2 text-sm transition-colors',
+                        isAdminPathActive(item.href)
+                          ? 'bg-g-teal-bg font-bold text-g-navy'
+                          : 'text-g-mut hover:bg-g-bg hover:text-g-navy',
                       )}
-                      onClick={() => setAdminMenuOpen((open) => !open)}
                     >
-                      {t('admin')}
-                      <svg
-                        className={cn('ml-1 h-4 w-4 transition-transform', adminMenuOpen && 'rotate-180')}
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                        aria-hidden
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.24 4.5a.75.75 0 01-1.08 0l-4.24-4.5a.75.75 0 01.02-1.06z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    </button>
-                    {adminMenuOpen && (
-                      <div
-                        role="menu"
-                        className="absolute right-0 z-30 mt-2 w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-[#E5E8EB] bg-white p-4 shadow-xl shadow-[#1A2B4C]/10"
-                      >
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          {adminMenuGroups.map((group) => (
-                            <div key={group.title}>
-                              <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-wider text-[#1A2B4C]/45">
-                                {group.title}
-                              </p>
-                              <div className="space-y-0.5">
-                                {group.items.map((item) => (
-                                  <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    role="menuitem"
-                                    className={cn(
-                                      'block rounded-lg px-3 py-2 text-sm transition-colors',
-                                      isAdminPathActive(item.href)
-                                        ? 'bg-[#00C1B2]/10 font-semibold text-[#00736C]'
-                                        : 'text-[#1A2B4C]/80 hover:bg-[#FDF8F1] hover:text-[#00736C]',
-                                    )}
-                                    onClick={() => setAdminMenuOpen(false)}
-                                  >
-                                    {item.label}
-                                  </Link>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            {/* Right side user info + desktop logout */}
-            <div className="hidden md:flex items-center space-x-4">
-              <LanguageSwitcher />
-              <span className={`px-3 py-1 rounded-full text-xs font-medium ${getRoleColor(user.role)}`}>
-                {user.role}
-              </span>
-              <span className="text-sm text-[#1A2B4C]/80 max-w-[160px] truncate" title={user.name}>
+            ))}
+        </nav>
+        <div className="border-t border-g-line p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-g-teal font-display text-base font-extrabold text-g-navy">
+              {initials}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-g-navy" title={user.name}>
                 {user.name}
-              </span>
-              <Button variant="outline" size="sm" onClick={handleLogout}>
-                {t('logout')}
-              </Button>
+              </p>
+              <p className="text-xs text-g-mut">{roleLabel}</p>
             </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.04em] text-g-mut">{id ? 'Bahasa' : 'Language'}</span>
+            <LanguageSwitcher />
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-3 flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-sm font-bold text-g-danger hover:bg-g-amber-bg"
+          >
+            <LogOut className="h-4 w-4" aria-hidden />
+            {t('logout')}
+          </button>
+        </div>
+      </aside>
 
-            {/* Mobile menu button */}
-            <div className="flex items-center md:hidden space-x-2">
-              <LanguageSwitcher />
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        {/* ---------- Mobile top bar ---------- */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-g-line bg-white/95 px-4 backdrop-blur lg:hidden">
+          <Link href="/dashboard" className="inline-flex rounded-lg">
+            <GradionLogo size="sm" />
+          </Link>
+          <div className="flex items-center gap-1">
+            <LanguageSwitcher />
+          </div>
+        </header>
+
+        <BannerStrip audience={bannerAudience} />
+
+        <main
+          className={cn(
+            'mx-auto w-full max-w-[1120px] flex-1 px-4 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8',
+            pathname === '/dashboard/children/new' ? 'pb-6' : focusMode ? 'pb-28' : 'pb-28 lg:pb-12',
+          )}
+        >
+          {children}
+        </main>
+      </div>
+
+      {/* ---------- Mobile bottom tab bar ---------- */}
+      {!focusMode && (
+        <nav
+          aria-label={id ? 'Navigasi utama' : 'Main navigation'}
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-g-line bg-white pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"
+        >
+          {bottomNav.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px]',
+                  active ? 'font-bold text-g-navy' : 'text-g-mut',
+                )}
+              >
+                <Icon className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden />
+                {item.label}
+              </Link>
+            );
+          })}
+          {!isParent && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-menu"
+              className={cn(
+                'flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px]',
+                mobileMenuOpen ? 'font-bold text-g-navy' : 'text-g-mut',
+              )}
+            >
+              <Menu className="h-[22px] w-[22px]" aria-hidden />
+              Menu
+            </button>
+          )}
+        </nav>
+      )}
+
+      {/* ---------- Mobile "Menu" sheet (staff/admin) ---------- */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" id="mobile-menu" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            aria-label={id ? 'Tutup menu' : 'Close menu'}
+            className="absolute inset-0 bg-g-navy/50"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-8">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-g-teal font-display font-extrabold text-g-navy">
+                  {initials}
+                </span>
+                <div>
+                  <p className="font-bold text-g-navy">{user.name}</p>
+                  <p className="text-xs text-g-mut">{roleLabel}</p>
+                </div>
+              </div>
               <button
                 type="button"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 rounded-md text-[#1A2B4C]/55 hover:text-[#1A2B4C] hover:bg-[#FDF8F1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#00C1B2]/40"
-                aria-controls="mobile-menu"
-                aria-expanded={mobileMenuOpen}
-                onClick={() => setMobileMenuOpen((open) => !open)}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-g-line"
+                aria-label={id ? 'Tutup menu' : 'Close menu'}
               >
-                <span className="sr-only">Open main menu</span>
-                {mobileMenuOpen ? (
-                  // X icon
-                  <svg className="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                ) : (
-                  // Hamburger icon
-                  <svg className="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                )}
+                <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
+            <div className="space-y-1" onClick={() => setMobileMenuOpen(false)}>
+              {sideLink(primaryNav[4])}
+              {secondaryNav.map(sideLink)}
+            </div>
+            {isAdmin &&
+              adminMenuGroups.map((group) => (
+                <div key={group.title} onClick={() => setMobileMenuOpen(false)}>
+                  <p className="mb-1 mt-5 px-3 text-xs font-bold uppercase tracking-[0.04em] text-g-mut">
+                    {group.title}
+                  </p>
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex min-h-[44px] items-center rounded-xl px-3 text-sm',
+                        isAdminPathActive(item.href) ? 'bg-g-teal-bg font-bold text-g-navy' : 'text-g-mut',
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleLogout();
+              }}
+              className="mt-5 flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 font-bold text-g-danger"
+            >
+              <LogOut className="h-5 w-5" aria-hidden />
+              {t('logout')}
+            </button>
           </div>
         </div>
-
-        {/* Mobile menu panel */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#E5E8EB]" id="mobile-menu">
-            <div className="pt-2 pb-3 space-y-1">
-              <Link href="/dashboard" className={mobileLinkClass('/dashboard')} onClick={() => setMobileMenuOpen(false)}>
-                {t('dashboard')}
-              </Link>
-              <Link
-                href="/dashboard/children"
-                className={mobileLinkClass('/dashboard/children')}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {t('children')}
-              </Link>
-              {showClinicalNav && (
-                <Link
-                  href="/dashboard/logs"
-                  className={mobileLinkClass('/dashboard/logs')}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {user.role === 'parent' ? t('myLogs') : t('activityLogs')}
-                </Link>
-              )}
-              {showClinicalNav && (
-                <Link
-                  href="/dashboard/reports"
-                  className={mobileLinkClass('/dashboard/reports')}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {t('reports')}
-                </Link>
-              )}
-              {showClinicalNav && user.role !== 'parent' && (
-                <Link
-                  href="/dashboard/goals"
-                  className={mobileLinkClass('/dashboard/goals')}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {t('goals')}
-                </Link>
-              )}
-              {user.role !== 'parent' && (
-                <Link
-                  href="/dashboard/modules"
-                  className={mobileLinkClass('/dashboard/modules')}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {t('modules')}
-                </Link>
-              )}
-              <Link
-                href="/dashboard/profile"
-                className={mobileLinkClass('/dashboard/profile')}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {t('profile')}
-              </Link>
-              {user.role === 'admin' && (
-                <>
-                  {adminMenuGroups.map((group) => (
-                    <div key={group.title}>
-                      <p className="pl-3 pr-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1A2B4C]/45">
-                        {group.title}
-                      </p>
-                      {group.items.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={mobileLinkClass(item.href)}
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          {item.label}
-                        </Link>
-                      ))}
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-            <div className="pt-4 pb-3 border-t border-[#E5E8EB]">
-              <div className="flex items-center px-4">
-                <div className="flex-shrink-0">
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${getRoleColor(user.role)}`}>
-                    {user.role}
-                  </span>
-                </div>
-                <div className="ml-3">
-                  <div className="text-base font-medium text-[#1A2B4C]">{user.name}</div>
-                  <div className="text-sm font-medium text-[#1A2B4C]/55">{user.email}</div>
-                </div>
-              </div>
-              <div className="mt-3 space-y-1">
-                <button
-                  className="block w-full text-left px-4 py-2 text-base font-medium text-[#1A2B4C]/80 hover:bg-[#FDF8F1] transition-colors"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleLogout();
-                  }}
-                >
-                  {t('logout')}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </nav>
-
-      <BannerStrip audience={bannerAudience} />
-
-      <main className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex-1 w-full">
-        {children}
-      </main>
-      <Footer />
+      )}
     </div>
   );
 }
-

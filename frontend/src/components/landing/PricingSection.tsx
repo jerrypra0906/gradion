@@ -9,6 +9,7 @@ import {
   PricingPlanContent,
 } from '@/lib/landingCms';
 import { useTranslation } from '@/hooks/useTranslation';
+import { Eyebrow } from '@/components/landing/ParentChildIllustration';
 
 interface AvailablePlan {
   weeks: number;
@@ -96,99 +97,65 @@ export function PricingSection({
         : feature;
       return (
         <li key={`${plan.id}-${label}`} className="flex items-start gap-2 text-sm">
-          <Check className="w-4 h-4 text-[#00C1B2] mt-0.5 flex-shrink-0" />
+          <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-g-teal" aria-hidden />
           {label}
         </li>
       );
     });
 
   return (
-    <section className="py-20 bg-white" id="pricing">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-14 max-w-2xl mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold text-[#1A2B4C] mb-4">{content.title}</h2>
-          <p className="text-lg text-gray-600">{content.subtitle}</p>
+    <section className="bg-[#FBF7F2] py-12 md:py-20" id="pricing">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+        <div className="mb-8 max-w-2xl">
+          <Eyebrow>{language === 'id' ? 'Harga' : 'Pricing'}</Eyebrow>
+          <h2 className="mt-2 font-display text-[26px] font-extrabold leading-tight text-g-navy md:text-4xl">{content.title}</h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-g-body md:text-lg">{content.subtitle}</p>
         </div>
 
         {loading ? (
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid gap-4 md:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-gray-100 rounded-3xl h-96 animate-pulse" />
+              <div key={i} className="h-96 animate-pulse rounded-[20px] bg-white/70" />
             ))}
           </div>
         ) : content.plans.length > 0 ? (
-          <div
-            className={`grid gap-6 max-w-6xl mx-auto items-stretch ${gridClassForPlanCount(content.plans.length)}`}
-          >
+          <div className={`grid items-stretch gap-3 md:gap-5 ${gridClassForPlanCount(content.plans.length)}`}>
             {content.plans.map((plan) => {
               const display = resolvePlanDisplay(plan, plans);
-              const isLight = plan.style === 'light';
-              const isHighlighted = !!plan.highlighted;
-              const checkoutHref = plan.checkoutPlan
-                ? `/dashboard/checkout?plan=${plan.checkoutPlan}`
-                : '/register';
+              const dark = !!plan.highlighted;
+              const checkoutHref = plan.checkoutPlan ? `/dashboard/checkout?plan=${plan.checkoutPlan}` : '/register';
+              const href = !isAuthenticated ? '/register' : plan.checkoutPlan ? checkoutHref : null;
+              const label = !isAuthenticated ? plan.ctaLabel : plan.ctaLabelAuthenticated || plan.ctaLabel;
 
               return (
                 <div
                   key={plan.id}
-                  className={`rounded-3xl p-8 flex flex-col ${
-                    isLight
-                      ? 'bg-[#FDF8F1] border border-[#F5EFE6] text-[#1A2B4C]'
-                      : 'bg-[#1A2B4C] text-white border border-white/10'
-                  } ${isHighlighted ? 'relative shadow-xl md:-mt-2 md:mb-2' : ''}`}
+                  className={`flex flex-col rounded-[22px] p-5 md:p-7 ${
+                    dark ? 'bg-g-navy text-white' : 'border border-g-line bg-white text-g-navy'
+                  }`}
                 >
                   {plan.badge ? (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#00736C] text-white text-xs font-bold px-4 py-1 rounded-full">
-                      {plan.badge}
-                    </div>
+                    <span className="mb-3 w-fit rounded-full bg-g-amber px-2.5 py-1 text-xs font-bold text-g-navy">{plan.badge}</span>
                   ) : null}
-
-                  <h3 className="text-xl font-bold mb-1">{plan.name}</h3>
-                  <p className={`text-sm mb-4 ${isLight ? 'text-gray-500' : 'text-white/60'}`}>
-                    {plan.tagline}
-                  </p>
-
-                  <div className="mb-6">
-                    <span className="text-4xl font-bold">{formatPrice(display.price)}</span>
+                  <h3 className="font-display text-xl font-bold">{plan.name}</h3>
+                  <div className="mt-2">
+                    <span className="font-display text-[30px] font-extrabold">{formatPrice(display.price)}</span>
                     {display.period ? (
-                      <span className={`text-sm ${isLight ? 'text-gray-500' : 'text-white/50'}`}>
-                        {' '}
-                        / {display.period}
-                      </span>
+                      <span className={`text-sm font-bold ${dark ? 'text-g-navy-soft' : 'text-g-mut'}`}> / {display.period}</span>
                     ) : null}
                   </div>
-
-                  <ul
-                    className={`space-y-3 mb-8 flex-1 ${
-                      isLight ? 'text-gray-600' : 'text-white/80'
-                    }`}
-                  >
+                  <p className={`mt-1 text-sm ${dark ? 'text-g-navy-soft' : 'text-g-mut'}`}>{plan.tagline}</p>
+                  <ul className={`mb-6 mt-4 flex-1 space-y-2 ${dark ? 'text-white' : 'text-g-navy'}`}>
                     {renderFeatures(plan, display.tokenLimit)}
                   </ul>
-
-                  {!isAuthenticated ? (
+                  {href ? (
                     <Link
-                      href="/register"
-                      className={`block w-full text-center py-3 rounded-full font-semibold transition-colors ${
-                        isLight
-                          ? 'border-2 border-[#1A2B4C] text-[#1A2B4C] hover:bg-[#1A2B4C] hover:text-white'
-                          : isHighlighted
-                            ? 'bg-[#00736C] text-white hover:bg-[#005E58]'
-                            : 'border border-white/40 text-white hover:bg-white/10'
+                      href={href}
+                      className={`flex min-h-[52px] items-center justify-center rounded-2xl font-bold transition-colors ${
+                        dark ? 'bg-g-teal text-g-navy hover:bg-[#4FD0BE]' : 'border-2 border-g-line bg-white text-g-navy hover:border-g-navy/40'
                       }`}
                     >
-                      {plan.ctaLabel}
-                    </Link>
-                  ) : plan.checkoutPlan ? (
-                    <Link
-                      href={checkoutHref}
-                      className={`block w-full text-center py-3 rounded-full font-semibold transition-colors ${
-                        isHighlighted
-                          ? 'bg-[#00736C] text-white hover:bg-[#005E58]'
-                          : 'border border-white/40 text-white hover:bg-white/10'
-                      }`}
-                    >
-                      {plan.ctaLabelAuthenticated || plan.ctaLabel}
+                      {label}
                     </Link>
                   ) : null}
                 </div>

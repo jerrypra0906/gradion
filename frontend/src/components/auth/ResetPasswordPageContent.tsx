@@ -96,6 +96,11 @@ export function ResetPasswordPageContent() {
   return (
     <AuthPageLayout
       active="login"
+      mobileHero={false}
+      backHref="/login"
+      sideTitle="Tenang,"
+      sideHighlight="kita atur ulang"
+      sideDescription="Tautan reset dikirim ke email Anda dan berlaku 1 jam."
       title="Atur ulang kata sandi"
       subtitle="Masukkan kata sandi baru Anda. Tautan ini berlaku selama 1 jam."
     >
@@ -141,7 +146,7 @@ export function ResetPasswordPageContent() {
           Tautan kedaluwarsa?{' '}
           <Link
             href="/forgot-password"
-            className="font-medium text-gradion-teal-strong-strong hover:text-gradion-teal-strong-strong-hover"
+            className="font-medium text-g-teal-ink hover:text-g-navy"
           >
             Minta tautan baru
           </Link>

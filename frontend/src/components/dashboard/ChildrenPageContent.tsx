@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Activity, Coins, Plus, Search, UserPlus, Users } from 'lucide-react';
+import { Activity, Clock, Coins, Plus, Search, UserPlus, Users } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader';
 import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
@@ -12,24 +12,29 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { apiClient, AITokenWalletSummary, Child, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 
-function formatChildAge(
-  birthdate: string | undefined,
-  ageLabel: string,
-  naLabel: string,
-  yearsLabel: string,
-) {
-  if (!birthdate) return `${ageLabel}: ${naLabel}`;
-  const years = Math.floor(
-    (Date.now() - new Date(birthdate).getTime()) / (1000 * 60 * 60 * 24 * 365),
-  );
-  return `${ageLabel}: ${years} ${yearsLabel}`;
+/** "4 tahun 8 bulan" — the design's age line, in words rather than a date. */
+function formatChildAge(birthdate: string | undefined, language: string) {
+  const id = language === 'id';
+  if (!birthdate) return id ? 'Usia belum diisi' : 'Age not set';
+  const b = new Date(birthdate);
+  const now = new Date();
+  let months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+  if (now.getDate() < b.getDate()) months -= 1;
+  months = Math.max(0, months);
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  if (id) return y > 0 ? `${y} tahun${m ? ` ${m} bulan` : ''}` : `${m} bulan`;
+  return y > 0 ? `${y} yr${m ? ` ${m} mo` : ''}` : `${m} mo`;
 }
+
+type PracticeRow = { child_id: number; hours_target: number; hours_executed: number };
 
 export function ChildrenPageContent() {
   const { user } = useAuthStore();
   const { t, language } = useTranslation();
   const [children, setChildren] = useState<Child[]>([]);
   const [tokenWallet, setTokenWallet] = useState<AITokenWalletSummary | null>(null);
+  const [practice, setPractice] = useState<Record<number, PracticeRow>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   // Admin list controls: status filter (deactivated children are only visible
@@ -66,6 +71,17 @@ export function ChildrenPageContent() {
 
       if (childrenRes.data.success) {
         setChildren(childrenRes.data.data || []);
+      }
+
+      // Parent view: hours practised vs weekly target, per child.
+      if (user?.role === 'parent') {
+        try {
+          const summary = await apiClient.get<ApiResponse<{ children: PracticeRow[] }>>('/aba-program/summary');
+          const rows = summary.data.data?.children || [];
+          setPractice(Object.fromEntries(rows.map((r) => [r.child_id, r])));
+        } catch {
+          // Non-fatal: cards simply omit the practice bar.
+        }
       }
 
       if (walletRes?.data.success && walletRes.data.data) {
@@ -136,19 +152,16 @@ export function ChildrenPageContent() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8">
+      <div className="space-y-4 lg:space-y-6">
         <DashboardPageHeader
-          icon={Users}
-          title={t('children')}
-          subtitle={
-            user.role === 'parent' ? t('manageYourChildren') : t('viewAssignedChildren')
-          }
+          title={isParentView ? (language === 'id' ? 'Anak' : 'Children') : t('children')}
+          subtitle={isParentView ? undefined : t('viewAssignedChildren')}
           action={
             canAddChild ? (
               <Link href="/dashboard/children/new">
-                <Button variant="brand" className="gap-2">
+                <Button size="sm">
                   <Plus className="h-4 w-4" aria-hidden />
-                  {t('addChild')}
+                  {language === 'id' ? 'Tambah anak' : 'Add child'}
                 </Button>
               </Link>
             ) : undefined
@@ -156,40 +169,33 @@ export function ChildrenPageContent() {
         />
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
+          <div role="alert" className="rounded-2xl bg-g-amber-bg px-4 py-3 text-sm font-bold text-g-danger">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-44 animate-pulse rounded-2xl border border-[#E5E8EB] bg-white"
-              />
+              <div key={i} className="h-44 animate-pulse rounded-[20px] border border-g-line bg-white" />
             ))}
           </div>
         ) : children.length === 0 ? (
-          <div className="rounded-2xl border border-[#E5E8EB] bg-white px-6 py-14 text-center shadow-sm shadow-[#1A2B4C]/5">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#00C1B2]/10">
-              <UserPlus className="h-8 w-8 text-[#00C1B2]" aria-hidden />
+          <div className="rounded-[20px] border border-g-line bg-white px-6 py-12 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-g-teal-bg">
+              <UserPlus className="h-7 w-7 text-g-teal-ink" aria-hidden />
             </div>
-            <h2 className="font-montserrat text-xl font-bold text-[#1A2B4C]">{t('noChildren')}</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-[#1A2B4C]/60">
+            <h2 className="font-display text-xl font-bold text-g-navy">{t('noChildren')}</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-g-mut">
               {user.role === 'parent'
-                ? 'Tambahkan profil anak untuk mulai melacak perkembangan dan sesi ABA.'
+                ? 'Kenalkan anak Anda. Setelah asesmen awal, program latihan pertama langsung siap.'
                 : 'Belum ada anak yang ditugaskan ke akun Anda.'}
             </p>
             {canAddChild && (
-              <div className="mt-6">
+              <div className="mx-auto mt-6 max-w-xs">
                 <Link href="/dashboard/children/new">
-                  <Button variant="brand" className="gap-2">
-                    <Plus className="h-4 w-4" aria-hidden />
-                    {t('addYourFirstChild')}
+                  <Button variant="amber" className="w-full">
+                    {language === 'id' ? 'Kenalkan anak' : 'Introduce your child'}
                   </Button>
                 </Link>
               </div>
@@ -199,28 +205,27 @@ export function ChildrenPageContent() {
           <>
             <section>
               <h2 className="sr-only">Ringkasan</h2>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-4">
                 <DashboardStatCard
                   value={children.length}
-                  label={user.role === 'parent' ? t('myChildren') : t('children')}
+                  label={user.role === 'parent' ? (language === 'id' ? 'Anak saya' : 'My children') : t('children')}
                   icon={Users}
                   accent="teal"
                 />
                 {isParentView ? (
-                  <>
-                    <DashboardStatCard
-                      value={`${tokenUsed.toLocaleString('id-ID')} / ${tokenLimit.toLocaleString('id-ID')}`}
-                      label={t('tokenLabel')}
-                      icon={Coins}
-                      accent="gold"
-                    />
-                    <DashboardStatCard
-                      value={tokenLimit > 0 ? `${tokenPercent}%` : '0%'}
-                      label={t('tokenUtilization')}
-                      icon={Activity}
-                      accent="navy"
-                    />
-                  </>
+                  // AI token metering is billing data a parent cannot act on
+                  // (README "Numbers to parents"), so the parent tile shows
+                  // this week's practice instead of the design's token quota.
+                  <DashboardStatCard
+                    value={`${Number(
+                      Object.values(practice)
+                        .reduce((sum, r) => sum + r.hours_executed, 0)
+                        .toFixed(1),
+                    )} / ${Object.values(practice).reduce((sum, r) => sum + r.hours_target, 0)} jam`}
+                    label={language === 'id' ? 'Latihan minggu ini' : 'Practice this week'}
+                    icon={Clock}
+                    accent="gold"
+                  />
                 ) : (
                   <>
                     <DashboardStatCard
@@ -252,14 +257,14 @@ export function ChildrenPageContent() {
 
             <section>
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h2 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
+                <h2 className={isParentView ? 'sr-only' : 'font-display text-[17px] font-bold text-g-navy'}>
                   {user.role === 'parent' ? t('myChildren') : t('children')}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   {!isParentView && (
                     <div className="relative w-full sm:w-72">
                       <Search
-                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1A2B4C]/40"
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#152354]/40"
                         aria-hidden
                       />
                       <input
@@ -276,7 +281,7 @@ export function ChildrenPageContent() {
                             ? 'Cari berdasarkan nama anak atau orang tua'
                             : 'Search by child or parent name'
                         }
-                        className="w-full rounded-lg border border-[#E5E8EB] bg-white py-1.5 pl-9 pr-3 text-sm text-[#1A2B4C] placeholder:text-[#1A2B4C]/40 focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+                        className="w-full rounded-lg border border-[#E5E8EB] bg-white py-1.5 pl-9 pr-3 text-sm text-[#152354] placeholder:text-[#152354]/40 focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
                       />
                     </div>
                   )}
@@ -287,7 +292,7 @@ export function ChildrenPageContent() {
                         setStatusFilter(e.target.value as 'all' | 'active' | 'deactivated')
                       }
                       aria-label={language === 'id' ? 'Filter status anak' : 'Filter child status'}
-                      className="rounded-lg border border-[#E5E8EB] bg-white px-3 py-1.5 text-sm text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+                      className="rounded-lg border border-[#E5E8EB] bg-white px-3 py-1.5 text-sm text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
                     >
                       <option value="all">{language === 'id' ? 'Semua status' : 'All statuses'}</option>
                       <option value="active">{language === 'id' ? 'Aktif' : 'Activated'}</option>
@@ -303,7 +308,7 @@ export function ChildrenPageContent() {
                         setSortBy(e.target.value as 'newest' | 'name_asc' | 'name_desc')
                       }
                       aria-label={language === 'id' ? 'Urutkan anak' : 'Sort children'}
-                      className="rounded-lg border border-[#E5E8EB] bg-white px-3 py-1.5 text-sm text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+                      className="rounded-lg border border-[#E5E8EB] bg-white px-3 py-1.5 text-sm text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
                     >
                       <option value="newest">{language === 'id' ? 'Terbaru' : 'Newest'}</option>
                       <option value="name_asc">
@@ -314,13 +319,13 @@ export function ChildrenPageContent() {
                       </option>
                     </select>
                   )}
-                  <span className="text-sm text-[#1A2B4C]/55">
-                    {visibleChildren.length} anak
-                  </span>
+                  {!isParentView && (
+                    <span className="text-sm text-g-mut">{visibleChildren.length} anak</span>
+                  )}
                 </div>
               </div>
               {visibleChildren.length === 0 ? (
-                <div className="rounded-2xl border border-[#E5E8EB] bg-white px-6 py-10 text-center text-sm text-[#1A2B4C]/55">
+                <div className="rounded-2xl border border-[#E5E8EB] bg-white px-6 py-10 text-center text-sm text-[#152354]/55">
                   {search.trim()
                     ? language === 'id'
                       ? `Tidak ada anak atau orang tua yang cocok dengan “${search.trim()}”.`
@@ -330,13 +335,31 @@ export function ChildrenPageContent() {
                       : 'No children match this filter.'}
                 </div>
               ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
                 {visibleChildren.map((child) => (
                   <ChildCard
                     key={child.id}
                     child={child}
-                    ageLabel={formatChildAge(child.birthdate, t('age'), t('nA'), t('years'))}
-                    diagnosisLabel={t('noDiagnosis')}
+                    ageLabel={formatChildAge(child.birthdate, language)}
+                    diagnosisLabel={language === 'id' ? 'tanpa diagnosis tercatat' : 'no diagnosis recorded'}
+                    practice={
+                      isParentView && practice[child.id]
+                        ? { executed: practice[child.id].hours_executed, target: practice[child.id].hours_target }
+                        : null
+                    }
+                    chips={
+                      isParentView
+                        ? [
+                            child.initial_observation || child.initial_assessment_report_id
+                              ? { label: language === 'id' ? 'Asesmen lengkap' : 'Assessment done', tone: 'ok' as const }
+                              : { label: language === 'id' ? 'Asesmen belum selesai' : 'Assessment pending', tone: 'warn' as const },
+                            {
+                              label: `${language === 'id' ? 'Kuota' : 'Quota'} ${child.used_sessions}/${child.monthly_quota} ${language === 'id' ? 'sesi' : 'sessions'}`,
+                              tone: 'gray' as const,
+                            },
+                          ]
+                        : undefined
+                    }
                     tokenLabel={perChildTokenLabel}
                     showTokens={!isParentView}
                     tokenUsed={child.ai_tokens_used ?? 0}
@@ -348,6 +371,22 @@ export function ChildrenPageContent() {
                     }
                   />
                 ))}
+                {canAddChild && (
+                  <Link
+                    href="/dashboard/children/new"
+                    className="flex min-h-[140px] flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-g-line p-5 text-center hover:border-g-teal"
+                  >
+                    <Plus className="h-6 w-6 text-g-teal-ink" aria-hidden />
+                    <span className="font-display font-bold text-g-navy">
+                      {language === 'id' ? 'Tambah anak lain' : 'Add another child'}
+                    </span>
+                    <span className="text-sm text-g-mut">
+                      {language === 'id'
+                        ? 'Setiap anak punya asesmen dan program sendiri.'
+                        : 'Each child gets their own assessment and program.'}
+                    </span>
+                  </Link>
+                )}
               </div>
               )}
             </section>

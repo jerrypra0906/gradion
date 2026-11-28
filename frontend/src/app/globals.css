@@ -14,7 +14,7 @@
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
 
 @layer utilities {
@@ -325,7 +325,7 @@ input[type="range"]::-moz-range-track {
 }
 
 :where(button, a[href], [role='button'], [role='menuitem'], input, select, textarea):focus-visible {
-  outline: 2px solid #00c1b2;
+  outline: 2px solid #2bbfab;
   outline-offset: 2px;
 }
 
@@ -339,9 +339,21 @@ input[type="range"]::-moz-range-track {
  *   --brand-ink-on-teal  text and glyphs sitting ON full-strength teal (6.31:1)
  */
 :root {
-  --brand-navy: #1a2b4c;
-  --brand-teal: #00c1b2;
-  --brand-teal-strong: #00736c;
+  --brand-navy: #152354;
+  --brand-teal: #2bbfab;
+  --brand-teal-strong: #0e6b62;
   --brand-teal-strong-hover: #005e58;
   --brand-ink-on-teal: #06302d;
 }
+
+/* Legal / CMS long-form text in the design's type scale (P4). */
+.legal-prose { color: #3F4A63; font-size: 15px; line-height: 1.6; }
+.legal-prose h2, .legal-prose h3 { font-family: var(--font-display), system-ui, sans-serif; color: #152354; font-weight: 700; }
+.legal-prose h2 { font-size: 17px; margin: 1.25rem 0 0.5rem; }
+.legal-prose h3 { font-size: 15px; margin: 1rem 0 0.4rem; }
+.legal-prose p { margin: 0 0 0.75rem; }
+.legal-prose ul { list-style: disc; padding-left: 1.25rem; margin: 0 0 0.75rem; }
+.legal-prose ol { list-style: decimal; padding-left: 1.25rem; margin: 0 0 0.75rem; }
+.legal-prose li { margin: 0.25rem 0; }
+.legal-prose a { color: #0E6B62; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.legal-prose strong { color: #152354; }
