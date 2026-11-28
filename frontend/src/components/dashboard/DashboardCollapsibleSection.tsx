@@ -28,11 +28,11 @@ export function DashboardCollapsibleSection({
   return (
     <section
       className={cn(
-        'overflow-hidden rounded-2xl border border-[#E5E8EB] bg-white shadow-sm shadow-[#1A2B4C]/5',
+        'overflow-hidden rounded-[20px] border border-g-line bg-white',
         className,
       )}
     >
-      <div className="flex items-start gap-3 border-b border-[#E5E8EB] px-6 py-5">
+      <div className="flex items-start gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
         <button
           type="button"
           className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors hover:opacity-90"
@@ -40,12 +40,12 @@ export function DashboardCollapsibleSection({
           aria-expanded={open}
         >
           <div className="min-w-0 flex-1">
-            <div className="font-montserrat text-lg font-bold text-[#1A2B4C]">{title}</div>
-            {subtitle && <p className="mt-1 text-sm text-[#1A2B4C]/60">{subtitle}</p>}
+            <div className="font-display text-[17px] font-bold leading-snug text-g-navy">{title}</div>
+            {subtitle && <p className="mt-1 text-sm text-g-mut">{subtitle}</p>}
           </div>
           <ChevronDown
             className={cn(
-              'mt-1 h-5 w-5 shrink-0 text-[#1A2B4C]/40 transition-transform duration-200',
+              'mt-1 h-5 w-5 shrink-0 text-g-mut transition-transform duration-200',
               open && 'rotate-180',
             )}
             aria-hidden
@@ -53,7 +53,7 @@ export function DashboardCollapsibleSection({
         </button>
         {action && <div className="shrink-0">{action}</div>}
       </div>
-      {open && <div className={cn('px-6 py-5', bodyClassName)}>{children}</div>}
+      {open ? <div className={cn('px-4 py-4 sm:px-6 sm:py-5', bodyClassName)}>{children}</div> : <div className="h-4 sm:h-5" />}
     </section>
   );
 }

@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Clock, ListChecks, Pause, Play, PlayCircle, Target } from 'lucide-react';
+import { ArrowLeft, ListChecks, MessageSquare, Pause, Play, PlayCircle, Target, X } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader';
 import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
 import { apiClient, ApiResponse, AbaProgramWeek } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -68,30 +67,36 @@ const RESULT_OPTIONS: {
   labelKey: 'abaGuidedResultPlus' | 'abaGuidedResultPrompted' | 'abaGuidedResultIncorrect' | 'abaGuidedResultOther';
   short: string;
   tone: string;
+  /** One-line meaning under the label (design 06 trial). */
+  hint: { id: string; en: string };
 }[] = [
   {
     token: '+',
     labelKey: 'abaGuidedResultPlus',
     short: '+',
-    tone: 'border-[#00C1B2]/40 bg-[#00C1B2]/8 text-[#00776C] hover:bg-[#00C1B2]/15 active:bg-[#00C1B2]/25',
+    tone: 'border-g-teal bg-g-teal-bg text-g-teal-ink hover:bg-[#D3F5F0] active:bg-[#BFEFE8]',
+    hint: { id: 'tanpa bantuan', en: 'no help' },
   },
   {
     token: 'p',
     labelKey: 'abaGuidedResultPrompted',
     short: 'p',
-    tone: 'border-[#1A2B4C]/25 bg-[#1A2B4C]/5 text-[#1A2B4C] hover:bg-[#1A2B4C]/10 active:bg-[#1A2B4C]/15',
+    tone: 'border-[#A9B8F0] bg-[#EEF2FF] text-g-navy hover:bg-[#E0E7FF] active:bg-[#D3DCFC]',
+    hint: { id: 'dengan isyarat', en: 'with a prompt' },
   },
   {
     token: '-',
     labelKey: 'abaGuidedResultIncorrect',
     short: '−',
-    tone: 'border-[#E5E8EB] bg-white text-[#1A2B4C] hover:bg-[#E5E8EB]/40 active:bg-[#E5E8EB]/70',
+    tone: 'border-g-line bg-white text-g-navy hover:bg-g-gray active:bg-g-line',
+    hint: { id: 'atau tidak merespons', en: 'or no response' },
   },
   {
     token: 'os',
     labelKey: 'abaGuidedResultOther',
     short: 'os',
-    tone: 'border-[#E5E8EB] bg-[#FDF8F1]/70 text-[#1A2B4C]/60 hover:bg-[#E5E8EB]/40 active:bg-[#E5E8EB]/70',
+    tone: 'border-g-line bg-g-gray text-g-gray-ink hover:bg-g-line active:bg-[#D5DCE7]',
+    hint: { id: 'di luar tugas', en: 'off task' },
   },
 ];
 
@@ -138,11 +143,14 @@ function localizeGuidedStepDisplay(step: string, lang: string): string {
   if (lang !== 'id') return step;
   let s = String(step ?? '');
   s = s.replace(/^Prepare:\s*/i, 'Persiapan: ');
+  // Plans generated before the rename still carry the old wording.
+  s = s.replace('- (salah).', '− (belum bisa).');
   if (s === 'Give the instruction once. Prompt if needed (p).') {
     return 'Beri instruksi sekali. Beri isyarat bila perlu (p).';
   }
   if (s === 'Mark each trial: + (independent), p (prompted), - (incorrect).') {
-    return 'Tandai setiap trial: + (mandiri), p (dibantu), - (salah).';
+    // Match the score buttons, which no longer say "salah".
+    return 'Tandai setiap trial: + (mandiri), p (dibantu), − (belum bisa).';
   }
   return s;
 }
@@ -517,7 +525,7 @@ export function AbaProgramPageContent() {
     return (
       <DashboardLayout>
         <div className="mx-auto max-w-3xl space-y-4">
-          <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C]">
+          <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
             {language === 'id'
               ? programId
                 ? 'Program ini belum punya aktivitas terpandu.'
@@ -629,86 +637,61 @@ export function AbaProgramPageContent() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl space-y-6 pb-28 lg:max-w-6xl">
-        <DashboardPageHeader
-          icon={Target}
-          title={current.title}
-          subtitle={
-            linkedProgram
-              ? `${String(linkedProgram.name ?? '')}${
-                  linkedProgram.domain ? ` · ${String(linkedProgram.domain)}` : ''
-                }`
-              : language === 'id'
-                ? 'Sesi terpandu program ABA'
-                : 'Guided ABA program session'
-          }
-          action={
-            <div className="flex flex-col items-end gap-2">
-              <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-1 py-1">
-                <span
-                  className={cn(
-                    'rounded-full px-3 py-1 text-xs font-semibold',
-                    idx === 0 ? 'bg-[#00C1B2] text-[#06302D]' : 'text-white/60',
-                  )}
-                >
-                  {language === 'id' ? 'Tugas' : 'Task'} {idx + 1}/{filteredActivities.length}
-                </span>
-              </div>
-              <div
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-sm font-bold tabular-nums text-white',
-                  timerPaused
-                    ? 'border-[#FFB900]/40 bg-[#FFB900]/25'
-                    : 'border-[#00C1B2]/30 bg-[#00C1B2]/20',
-                )}
-              >
-                <Clock className={cn('h-4 w-4', timerPaused ? 'text-[#FFB900]' : 'text-[#00C1B2]')} aria-hidden />
-                <span className={timerPaused ? 'opacity-70' : undefined}>{timerDisplay}</span>
-                <button
-                  type="button"
-                  onClick={toggleTimerPaused}
-                  aria-label={
-                    timerPaused
-                      ? language === 'id'
-                        ? 'Lanjutkan timer'
-                        : 'Resume timer'
-                      : language === 'id'
-                        ? 'Jeda timer'
-                        : 'Pause timer'
-                  }
-                  className="group -my-2 ml-0.5 flex h-11 w-11 items-center justify-center rounded-full"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15 transition-colors group-hover:bg-white/30">
-                    {timerPaused ? (
-                      <Play className="h-3.5 w-3.5" aria-hidden />
-                    ) : (
-                      <Pause className="h-3.5 w-3.5" aria-hidden />
-                    )}
-                  </span>
-                </button>
-                {timerPaused && (
-                  <span className="pr-1 text-[11px] font-semibold uppercase tracking-wide text-[#FFB900]">
-                    {language === 'id' ? 'Jeda' : 'Paused'}
-                  </span>
-                )}
-              </div>
-            </div>
-          }
-        />
-
-        <div className="flex items-center justify-between gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
+      <div className="mx-auto max-w-3xl space-y-4 pb-28 lg:max-w-6xl lg:space-y-6">
+        {/* Design 06 · trial: close, trial progress, timer — then the task name. */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
             onClick={() => router.push(`/dashboard/children/${childId}`)}
+            className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white"
+            aria-label={language === 'id' ? 'Tutup sesi' : 'Close session'}
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            {t('back')}
-          </Button>
-          <span className="text-sm font-medium text-[#1A2B4C]/50">
-            {idx + 1} / {filteredActivities.length}
-          </span>
+            <X className="h-6 w-6 text-g-navy" aria-hidden />
+          </button>
+          <div
+            className="h-2.5 flex-1 overflow-hidden rounded-full bg-g-line"
+            role="progressbar"
+            aria-label={language === 'id' ? 'Kemajuan trial' : 'Trial progress'}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(trialProgressPct)}
+          >
+            <div className="h-full rounded-full bg-g-teal transition-all duration-300" style={{ width: `${trialProgressPct}%` }} />
+          </div>
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-1 rounded-full pl-2 text-sm font-bold tabular-nums',
+              timerPaused ? 'bg-g-amber-bg text-g-amber-ink' : 'text-g-navy',
+            )}
+          >
+            <span className={cn('h-2 w-2 rounded-full', timerPaused ? 'bg-g-amber' : 'bg-g-teal')} aria-hidden />
+            <span>{timerDisplay}</span>
+            <button
+              type="button"
+              onClick={toggleTimerPaused}
+              aria-label={
+                timerPaused
+                  ? language === 'id' ? 'Lanjutkan timer' : 'Resume timer'
+                  : language === 'id' ? 'Jeda timer' : 'Pause timer'
+              }
+              className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white"
+            >
+              {timerPaused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+            </button>
+          </div>
+        </div>
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.04em] text-g-teal-ink">
+            {language === 'id' ? 'Tugas' : 'Task'} {idx + 1} {language === 'id' ? 'dari' : 'of'} {filteredActivities.length}
+            {timerPaused ? (language === 'id' ? ' · Jeda' : ' · Paused') : ''}
+          </p>
+          <h1 className="mt-1 font-display text-[22px] font-extrabold leading-snug text-g-navy lg:text-[28px]">{current.title}</h1>
+          {linkedProgram && (
+            <p className="text-sm text-g-mut">
+              {String(linkedProgram.name ?? '')}
+              {linkedProgram.domain ? ` · ${String(linkedProgram.domain)}` : ''}
+            </p>
+          )}
         </div>
 
         {/*
@@ -716,8 +699,11 @@ export function AbaProgramPageContent() {
           the left and a scoring rail on the right that does not move between
           trials. On mobile this is still one column, in the same order.
         */}
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
-          <div className="space-y-6">
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6">
+          <div id="panduan" className="order-2 space-y-4 lg:order-1 lg:space-y-6">
+            <h2 className="font-display text-[17px] font-bold text-g-navy lg:hidden">
+              {language === 'id' ? 'Panduan' : 'Guide'}
+            </h2>
 
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -727,13 +713,13 @@ export function AbaProgramPageContent() {
 
         {/* Never show the other language without saying why. */}
         {planLanguage.untranslated && (
-          <div className="rounded-xl border border-[#FFB900]/35 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C]">
+          <div className="rounded-xl border border-[#FFB900]/35 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
             {planLanguageNotice(planLanguage.reason, language)}
           </div>
         )}
 
         {resumed && (
-          <div className="rounded-xl border border-[#00C1B2]/30 bg-[#00C1B2]/8 px-4 py-3 text-sm text-[#1A2B4C]">
+          <div className="rounded-xl border border-[#2BBFAB]/30 bg-[#2BBFAB]/8 px-4 py-3 text-sm text-[#152354]">
             {language === 'id'
               ? 'Sesi dilanjutkan — trial yang sudah dicatat masih tersimpan.'
               : 'Session resumed — the trials you already recorded are still here.'}
@@ -763,18 +749,18 @@ export function AbaProgramPageContent() {
             <DashboardSectionCard
               title={
                 <span className="inline-flex items-center gap-2">
-                  <Target className="h-5 w-5 text-[#00C1B2]" aria-hidden />
+                  <Target className="h-5 w-5 text-[#2BBFAB]" aria-hidden />
                   {language === 'id' ? 'Tentang program ini' : 'About this program'}
                 </span>
               }
             >
-              <div className="space-y-3 text-sm text-[#1A2B4C]/85">
+              <div className="space-y-3 text-sm text-[#152354]/85">
                 {linkedProgram.rationale ? (
                   <p className="text-sm leading-relaxed">{String(linkedProgram.rationale)}</p>
                 ) : null}
                 {Array.isArray(linkedProgram.targets) && linkedProgram.targets.length > 0 && (
                   <div className="text-xs">
-                    <div className="font-semibold text-[#1A2B4C]">
+                    <div className="font-semibold text-[#152354]">
                       {language === 'id' ? 'Target' : 'Targets'}
                     </div>
                     <div className="mt-1">{(linkedProgram.targets as string[]).join(' · ')}</div>
@@ -782,7 +768,7 @@ export function AbaProgramPageContent() {
                 )}
                 {Array.isArray(linkedProgram.materials) && linkedProgram.materials.length > 0 && (
                   <div className="text-xs">
-                    <div className="font-semibold text-[#1A2B4C]">
+                    <div className="font-semibold text-[#152354]">
                       {language === 'id' ? 'Alat' : 'Materials'}
                     </div>
                     <div className="mt-1">{(linkedProgram.materials as string[]).join(' · ')}</div>
@@ -790,7 +776,7 @@ export function AbaProgramPageContent() {
                 )}
                 {Array.isArray(linkedProgram.steps) && linkedProgram.steps.length > 0 && (
                   <div className="text-xs">
-                    <div className="font-semibold text-[#1A2B4C]">
+                    <div className="font-semibold text-[#152354]">
                       {language === 'id' ? 'Langkah' : 'Steps (Langkah)'}
                     </div>
                     <ol className="mt-1 list-decimal space-y-0.5 pl-4">
@@ -802,7 +788,7 @@ export function AbaProgramPageContent() {
                 )}
                 {Array.isArray(linkedProgram.prompts) && linkedProgram.prompts.length > 0 && (
                   <div className="text-xs">
-                    <div className="font-semibold text-[#1A2B4C]">
+                    <div className="font-semibold text-[#152354]">
                       {language === 'id' ? 'Prompt (bantuan)' : 'Prompts'}
                     </div>
                     <ol className="mt-1 list-decimal space-y-0.5 pl-4">
@@ -815,7 +801,7 @@ export function AbaProgramPageContent() {
                 {typeof linkedProgram.mastery_criteria === 'string' &&
                   linkedProgram.mastery_criteria.trim() && (
                     <div className="text-xs">
-                      <div className="font-semibold text-[#1A2B4C]">
+                      <div className="font-semibold text-[#152354]">
                         {language === 'id' ? 'Kriteria ketuntasan' : 'Mastery criteria'}
                       </div>
                       <div className="mt-1">{linkedProgram.mastery_criteria}</div>
@@ -828,13 +814,13 @@ export function AbaProgramPageContent() {
         <DashboardSectionCard
           title={
             <span className="inline-flex items-center gap-2">
-              <PlayCircle className="h-5 w-5 text-[#00C1B2]" aria-hidden />
+              <PlayCircle className="h-5 w-5 text-[#2BBFAB]" aria-hidden />
               {t('abaProgramVideoTitle')}
             </span>
           }
         >
           {videoEmbed ? (
-            <div className="aspect-video w-full overflow-hidden rounded-xl border border-[#E5E8EB] bg-[#1A2B4C]">
+            <div className="aspect-video w-full overflow-hidden rounded-xl border border-[#E5E8EB] bg-[#152354]">
               <iframe
                 title={t('abaProgramVideoTitle')}
                 className="h-full w-full"
@@ -849,18 +835,18 @@ export function AbaProgramPageContent() {
               href={rawVideoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="break-all text-sm font-medium text-[#00736C] underline hover:text-[#005E58]"
+              className="break-all text-sm font-medium text-[#0E6B62] underline hover:text-[#005E58]"
             >
               {rawVideoUrl}
             </a>
           ) : (
-            <div className="rounded-xl border border-dashed border-[#00C1B2]/25 bg-[#00C1B2]/5 px-4 py-4 text-sm text-[#1A2B4C]/80">
+            <div className="rounded-xl border border-dashed border-[#2BBFAB]/25 bg-[#2BBFAB]/5 px-4 py-4 text-sm text-[#152354]/80">
               <p>{t('abaProgramVideoPlaceholder')}</p>
               <a
                 href={ytSearchHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-block text-sm font-semibold text-[#00736C] underline hover:text-[#005E58]"
+                className="mt-2 inline-block text-sm font-semibold text-[#0E6B62] underline hover:text-[#005E58]"
               >
                 {t('abaProgramVideoOpenYouTube')}
               </a>
@@ -876,18 +862,18 @@ export function AbaProgramPageContent() {
         {sessionModule && (
           <Link
             href={`/dashboard/modules/${sessionModule.key}`}
-            className="block rounded-xl border border-[#E5E8EB] bg-white px-4 py-3 transition-colors hover:border-[#00C1B2]/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+            className="block rounded-xl border border-[#E5E8EB] bg-white px-4 py-3 transition-colors hover:border-[#2BBFAB]/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-xs font-semibold uppercase tracking-wide text-[#1A2B4C]/50">
+                <div className="text-xs font-semibold uppercase tracking-wide text-[#152354]/50">
                   {language === 'id' ? 'Bacaan singkat untuk sesi ini' : 'Quick read for this session'}
                 </div>
-                <div className="mt-0.5 truncate text-sm font-semibold text-[#1A2B4C]">
+                <div className="mt-0.5 truncate text-sm font-semibold text-[#152354]">
                   {language === 'id' ? sessionModule.title.id : sessionModule.title.en}
                 </div>
               </div>
-              <span className="shrink-0 text-xs font-medium text-[#00736C]">
+              <span className="shrink-0 text-xs font-medium text-[#0E6B62]">
                 {moduleLengthLabel(sessionModule, language)} ›
               </span>
             </div>
@@ -898,12 +884,12 @@ export function AbaProgramPageContent() {
           <DashboardSectionCard
             title={
               <span className="inline-flex items-center gap-2">
-                <ListChecks className="h-5 w-5 text-[#00C1B2]" aria-hidden />
+                <ListChecks className="h-5 w-5 text-[#2BBFAB]" aria-hidden />
                 {t('abaGuidedStepsHeading')}
               </span>
             }
           >
-            <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[#1A2B4C]/85">
+            <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[#152354]/85">
               {current.steps.map((s, i) => (
                 <li key={i}>{localizeGuidedStepDisplay(s, language)}</li>
               ))}
@@ -913,37 +899,47 @@ export function AbaProgramPageContent() {
 
           </div>
 
-          <div className="mt-6 lg:mt-0 lg:sticky lg:top-6">
+          <div className="order-1 lg:order-2 lg:sticky lg:top-6">
         <DashboardSectionCard
-          title={language === 'id' ? 'Catat trial' : 'Record trials'}
+          title={
+            trialsComplete ? (
+              language === 'id' ? 'Catat trial' : 'Record trials'
+            ) : (
+              <span className="font-display text-[26px] font-extrabold">
+                Trial {trialNumber}{' '}
+                <span className="ml-1 text-base font-bold text-g-mut">
+                  {language === 'id' ? 'dari' : 'of'} {expectedTrials}
+                </span>
+              </span>
+            )
+          }
           subtitle={
-            (trialsComplete
-              ? `${currentEntries.length} ${t('abaGuidedTrialsRecorded')}`
-              : `${t('abaGuidedTrialStep')} ${trialNumber} ${t('abaGuidedTrialOf')} ${expectedTrials}`) +
-            (savedAt ? (language === 'id' ? ' · Tersimpan' : ' · Saved') : '')
+            trialsComplete
+              ? `${currentEntries.length} ${t('abaGuidedTrialsRecorded')}${savedAt ? (language === 'id' ? ' · Tersimpan' : ' · Saved') : ''}`
+              : savedAt
+                ? language === 'id' ? 'Tersimpan' : 'Saved'
+                : undefined
           }
         >
           {!trialsComplete && (
-            <div className="mb-5">
-              <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#1A2B4C]/60">
-                <span>{language === 'id' ? 'Progres trial' : 'Trial progress'}</span>
-                <span>{Math.round(trialProgressPct)}%</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-[#E5E8EB]">
-                <div
-                  className="h-full rounded-full bg-[#00C1B2] transition-all duration-300"
-                  style={{ width: `${trialProgressPct}%` }}
-                />
-              </div>
+            <div className="mb-4 flex gap-3 rounded-2xl bg-g-bg p-3.5 text-[15px] leading-relaxed text-g-body">
+              <MessageSquare className="mt-0.5 h-5 w-5 shrink-0 text-g-teal-ink" aria-hidden />
+              <span>
+                {language === 'id' ? (
+                  <>Berikan instruksi <b className="text-g-navy">sekali</b> dengan jelas, tunggu respons anak, lalu ketuk hasilnya.</>
+                ) : (
+                  <>Give the instruction <b className="text-g-navy">once</b>, clearly. Wait for the response, then tap the result.</>
+                )}
+              </span>
             </div>
           )}
 
           {trialsComplete ? (
             <div className="space-y-4">
-              <p className="text-sm font-medium text-[#1A2B4C]">
+              <p className="text-sm font-medium text-[#152354]">
                 {currentEntries.length} {t('abaGuidedTrialsRecorded')}
                 {currentEntries.length < expectedTrials && (
-                  <span className="font-normal text-[#1A2B4C]/50">
+                  <span className="font-normal text-[#152354]/50">
                     {' '}
                     ({language === 'id' ? 'dihentikan lebih awal' : 'stopped early'})
                   </span>
@@ -954,11 +950,11 @@ export function AbaProgramPageContent() {
                   {currentEntries.map((e, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#E5E8EB] bg-[#FDF8F1]/60 px-2.5 py-1 text-xs font-medium text-[#1A2B4C]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E5E8EB] bg-[#FDF8F1]/60 px-2.5 py-1 text-xs font-medium text-[#152354]"
                     >
-                      <span className="text-[#1A2B4C]/50">{i + 1}.</span>
+                      <span className="text-[#152354]/50">{i + 1}.</span>
                       <span className="max-w-[8rem] truncate">{e.phase_or_target}</span>
-                      <span className="font-mono font-bold text-[#00736C]">{e.result}</span>
+                      <span className="font-mono font-bold text-[#0E6B62]">{e.result}</span>
                     </span>
                   ))}
                 </div>
@@ -1003,14 +999,14 @@ export function AbaProgramPageContent() {
                 </div>
               ) : (
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-                  <span className="text-[#1A2B4C]/55">{t('abaGuidedPhaseTarget')}:</span>
-                  <span className="font-semibold text-[#1A2B4C]">
+                  <span className="text-[#152354]/55">{t('abaGuidedPhaseTarget')}:</span>
+                  <span className="font-semibold text-[#152354]">
                     {currentPhase || (language === 'id' ? 'Latihan' : 'Practice')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setEditingPhase(true)}
-                    className="inline-flex min-h-[44px] items-center rounded px-1 text-xs font-semibold text-[#00736C] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                    className="inline-flex min-h-[44px] items-center rounded px-1 text-xs font-semibold text-[#0E6B62] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
                   >
                     {language === 'id' ? 'Ubah' : 'Change'}
                   </button>
@@ -1018,23 +1014,24 @@ export function AbaProgramPageContent() {
               )}
 
               <div>
-                <p className="mb-2 text-sm font-medium text-[#1A2B4C]">{t('abaGuidedPickResult')}</p>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-2">
+                <p className="sr-only">{t('abaGuidedPickResult')}</p>
+                <div className="grid grid-cols-2 gap-3">
                   {RESULT_OPTIONS.map((opt) => (
                     <button
                       key={opt.token}
                       type="button"
                       className={cn(
-                        'min-h-[76px] rounded-xl border-2 px-3 py-5 text-center transition touch-manipulation',
-                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/50',
+                        'flex min-h-[116px] flex-col items-center justify-center rounded-[18px] border-2 px-3 py-4 text-center transition touch-manipulation',
+                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-g-teal/50',
                         opt.tone,
                       )}
                       onClick={() => recordTrial(opt.token)}
                     >
-                      <span className="block text-2xl font-bold leading-none">{opt.short}</span>
-                      <span className="mt-1 block text-xs font-medium leading-tight">
+                      <span className="block font-display text-[32px] font-extrabold leading-none">{opt.short}</span>
+                      <span className="mt-2 block text-[15px] font-bold leading-tight text-g-navy">
                         {t(opt.labelKey)}
                       </span>
+                      <span className="mt-0.5 block text-xs text-g-mut">{opt.hint[language === 'id' ? 'id' : 'en']}</span>
                     </button>
                   ))}
                 </div>
@@ -1047,10 +1044,10 @@ export function AbaProgramPageContent() {
               */}
               <div className="rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 p-3">
                 <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-[#1A2B4C]/55">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[#152354]/55">
                     {language === 'id' ? 'Trial sesi ini' : 'Trials this session'}
                   </span>
-                  <span className="text-xs text-[#1A2B4C]/55">
+                  <span className="text-xs text-[#152354]/55">
                     {currentEntries.length} {language === 'id' ? 'tercatat' : 'recorded'}
                   </span>
                 </div>
@@ -1064,9 +1061,9 @@ export function AbaProgramPageContent() {
                           'inline-flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold',
                           e
                             ? i === currentEntries.length - 1
-                              ? 'border-[#00C1B2] bg-[#00C1B2]/15 text-[#00736C]'
-                              : 'border-[#E5E8EB] bg-white text-[#1A2B4C]'
-                            : 'border-dashed border-[#E5E8EB] text-[#1A2B4C]/30',
+                              ? 'border-[#2BBFAB] bg-[#2BBFAB]/15 text-[#0E6B62]'
+                              : 'border-[#E5E8EB] bg-white text-[#152354]'
+                            : 'border-dashed border-[#E5E8EB] text-[#152354]/30',
                         )}
                         title={e ? `${i + 1}. ${e.phase_or_target}` : undefined}
                       >
@@ -1075,36 +1072,31 @@ export function AbaProgramPageContent() {
                     );
                   })}
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#1A2B4C]/55">
+                <p className="mt-2 text-xs leading-relaxed text-[#152354]/55">
                   {language === 'id'
                     ? 'Setiap trial tersimpan saat kamu mengetuk. Tutup halaman kapan saja — sesi bisa dilanjutkan.'
                     : 'Every trial is saved as you tap. Close the page any time — the session can be resumed.'}
                 </p>
               </div>
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
-                <Button
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-[44px] w-full sm:w-auto"
+                  className="min-h-[44px] text-sm font-bold text-g-navy underline underline-offset-2 disabled:text-g-mut disabled:no-underline"
                   onClick={undoLastTrial}
                   disabled={currentEntries.length === 0}
                 >
                   {language === 'id' ? 'Batalkan trial terakhir' : 'Undo last trial'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-[44px] w-full text-[#1A2B4C]/60 sm:w-auto"
-                  onClick={markTrialsFinished}
-                >
-                  {t('abaGuidedTrialFinish')}
-                </Button>
+                </button>
+                <a href="#panduan" className="flex min-h-[44px] items-center text-sm font-bold text-g-teal-ink underline underline-offset-2 lg:hidden">
+                  {language === 'id' ? 'Panduan' : 'Guide'}
+                </a>
               </div>
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={markTrialsFinished}>
+                {t('abaGuidedTrialFinish')}
+              </Button>
 
-              <p className="hidden rounded-lg bg-[#FDF8F1]/70 px-3 py-2 text-xs text-[#1A2B4C]/55 lg:block">
+              <p className="hidden rounded-lg bg-[#FDF8F1]/70 px-3 py-2 text-xs text-[#152354]/55 lg:block">
                 {language === 'id'
                   ? 'Tombol 1 · 2 · 3 · 0 di keyboard juga bisa.'
                   : 'Keys 1 · 2 · 3 · 0 work too.'}
@@ -1116,8 +1108,9 @@ export function AbaProgramPageContent() {
           </div>
         </div>
 
-        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E8EB] bg-[#FDF8F1]/95 px-4 py-4 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-3xl flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+        {(idx > 0 || trialsComplete || anyTrialsRecorded) && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-g-line bg-white/95 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm lg:left-[264px]">
+          <div className="mx-auto flex max-w-3xl flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end lg:max-w-6xl">
             {idx > 0 && (
               <Button
                 variant="outline"
@@ -1128,13 +1121,13 @@ export function AbaProgramPageContent() {
               </Button>
             )}
             {!isLast && trialsComplete && (
-              <Button variant="brand" className="w-full sm:w-auto" onClick={() => setIdx((i) => i + 1)}>
+              <Button variant="amber" className="w-full sm:w-auto" onClick={() => setIdx((i) => i + 1)}>
                 {language === 'id' ? 'Tugas berikutnya' : 'Next task'}
               </Button>
             )}
             {isLast && trialsComplete && (
               <Button
-                variant="brand"
+                variant="amber"
                 className="w-full sm:w-auto"
                 onClick={finish}
                 disabled={submitting || videoBusy}
@@ -1174,6 +1167,7 @@ export function AbaProgramPageContent() {
             )}
           </div>
         </div>
+        )}
       </div>
     </DashboardLayout>
   );

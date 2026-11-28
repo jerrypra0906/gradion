@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ClipboardList } from 'lucide-react';
+import { PenLine, Plus } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader';
-import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
 import { ActivityLogEntryBody } from '@/components/dashboard/ActivityLogEntryBody';
 import { getCreatorBadgeClass, getLogStatusBadgeClass } from '@/components/dashboard/dashboardBadges';
 import { Button } from '@/components/ui/Button';
@@ -75,207 +74,164 @@ export function LogsPageContent() {
         ? 'Lihat catatan aktivitas untuk anak yang ditugaskan'
         : 'Lihat semua catatan aktivitas';
 
+  const id = language === 'id';
+  const statusLabel = (st: string) =>
+    ({
+      pending: id ? 'Menunggu tinjauan' : 'Awaiting review',
+      reviewed: id ? 'Ditinjau' : 'Reviewed',
+      approved: id ? 'Disetujui' : 'Approved',
+      rejected: id ? 'Perlu diperbaiki' : 'Needs changes',
+    })[st] ?? st;
+  // "20 menit" reads better than "0.33 jam" (README: hours in words).
+  const fmtDuration = (h: number) => {
+    if (h < 1) return `${Math.max(1, Math.round(h * 60))} ${id ? 'menit' : 'min'}`;
+    const v = h % 1 === 0 ? String(h) : String(Number(h.toFixed(1))).replace('.', id ? ',' : '.');
+    return `${v} ${id ? 'jam' : 'h'}`;
+  };
+
   return (
     <DashboardLayout>
-      <div className="space-y-8">
+      <div className="mx-auto max-w-3xl space-y-4 lg:space-y-6">
         <DashboardPageHeader
-          icon={ClipboardList}
-          title={pageTitle}
-          subtitle={pageSubtitle}
+          title={user.role === 'parent' ? (id ? 'Catatan saya' : 'My notes') : pageTitle}
+          subtitle={user.role === 'parent' ? (id ? 'Semua catatan aktivitas anak Anda.' : "All your children's activity notes.") : pageSubtitle}
+          action={
+            user.role !== 'admin' ? (
+              <Link href="/dashboard/logs/new">
+                <Button size="sm">
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {id ? 'Catat' : 'Log'}
+                </Button>
+              </Link>
+            ) : undefined
+          }
         />
 
-        <DashboardSectionCard
-          title={language === 'id' ? 'Filter' : 'Filter'}
-          subtitle={language === 'id' ? 'Tampilkan log untuk semua anak atau anak tertentu.' : 'Show logs for all children or a specific child.'}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#1A2B4C]/60">
-                {language === 'id' ? 'Anak' : 'Child'}
-              </label>
-              <select
-                className="h-11 w-full rounded-xl border border-[#E5E8EB] bg-white px-3 text-sm font-medium text-[#1A2B4C] outline-none transition focus:border-[#00C1B2]/60 focus:ring-2 focus:ring-[#00C1B2]/15"
-                value={childFilterId}
-                onChange={(e) => setChildFilterId(e.target.value)}
-              >
-                <option value="all">{language === 'id' ? 'Semua anak' : 'All children'}</option>
-                {children.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-end">
-              <Button variant="outline" className="w-full" onClick={fetchLogs}>
-                {language === 'id' ? 'Terapkan' : 'Apply'}
-              </Button>
-            </div>
-          </div>
-        </DashboardSectionCard>
+        {/* Filter applies on change — no separate "Terapkan" button. */}
+        <div>
+          <label htmlFor="logChildFilter" className="mb-1.5 block text-sm font-bold text-g-navy">
+            {id ? 'Tampilkan untuk' : 'Show for'}
+          </label>
+          <select
+            id="logChildFilter"
+            className="min-h-[52px] w-full rounded-[14px] border-2 border-g-line bg-white px-4 text-base text-g-navy outline-none focus:border-g-teal focus:ring-2 focus:ring-g-teal/30 lg:max-w-sm"
+            value={childFilterId}
+            onChange={(e) => setChildFilterId(e.target.value)}
+          >
+            <option value="all">{id ? 'Semua anak' : 'All children'}</option>
+            {children.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
+          <div role="alert" className="rounded-2xl bg-g-amber-bg px-4 py-3 text-sm font-bold text-g-danger">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-36 animate-pulse rounded-2xl border border-[#E5E8EB] bg-white"
-              />
+              <div key={i} className="h-32 animate-pulse rounded-[20px] border border-g-line bg-white" />
             ))}
           </div>
         ) : logs.length === 0 ? (
-          <DashboardSectionCard>
-            <div className="py-10 text-center">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#00C1B2]/10">
-                <ClipboardList className="h-7 w-7 text-[#00C1B2]" aria-hidden />
-              </div>
-              <p className="font-medium text-[#1A2B4C]">
-                {childFilterId === 'all'
-                  ? language === 'id'
-                    ? 'Belum ada catatan aktivitas.'
-                    : 'No activity logs yet.'
-                  : language === 'id'
-                    ? 'Belum ada catatan untuk anak ini.'
-                    : 'No logs for this child.'}
-              </p>
+          <div className="rounded-[20px] border border-g-line bg-white px-5 py-8 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-g-teal-bg">
+              <PenLine className="h-7 w-7 text-g-teal-ink" aria-hidden />
             </div>
-          </DashboardSectionCard>
+            <h2 className="font-display text-lg font-bold text-g-navy">
+              {childFilterId === 'all'
+                ? id ? 'Belum ada catatan aktivitas' : 'No activity notes yet'
+                : id ? 'Belum ada catatan untuk anak ini' : 'No notes for this child'}
+            </h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-g-mut">
+              {id
+                ? 'Catat latihan di rumah, terapi, atau kegiatan sehari-hari. Catatan membantu terapis melihat perkembangan anak.'
+                : 'Note home practice, therapy, or daily activities. Notes help the therapist see progress.'}
+            </p>
+            {user.role !== 'admin' && (
+              <Link href="/dashboard/logs/new" className="mx-auto mt-5 block max-w-xs">
+                <Button className="w-full">{id ? 'Buat catatan pertama' : 'Write the first note'}</Button>
+              </Link>
+            )}
+          </div>
         ) : (
-          <div className="space-y-4">
-            {logs.map((log) => (
-              <DashboardSectionCard key={log.id} noPadding>
-                <div className="p-5 sm:p-6">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-3 flex flex-wrap items-center gap-2">
-                        {log.child && (
-                          <Link
-                            href={`/dashboard/children/${log.child.id}`}
-                            className="font-montserrat text-lg font-bold text-[#1A2B4C] hover:text-[#00736C] transition-colors"
-                          >
-                            {log.child.name}
-                          </Link>
-                        )}
-                        <span
-                          className={cn(
-                            'rounded-full px-3 py-1 text-xs font-semibold capitalize',
-                            getLogStatusBadgeClass(log.status),
-                          )}
-                        >
-                          {log.status}
-                        </span>
-                        {log.aba_session_id && (
-                          <span className="rounded-full border border-[#1A2B4C]/15 bg-[#1A2B4C]/5 px-2.5 py-1 text-xs font-semibold text-[#1A2B4C]/70">
-                            Program ABA
-                          </span>
-                        )}
-                        {log.creator && (
-                          <span
-                            className={cn(
-                              'rounded-full px-2.5 py-1 text-xs font-medium',
-                              getCreatorBadgeClass(log.creator.role),
-                            )}
-                          >
-                            {log.creator.role}: {log.creator.name}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-sm text-[#1A2B4C]/55">
-                        {new Date(log.log_date).toLocaleDateString('id-ID', {
-                          year: 'numeric',
-                          month: 'long',
+          <ul className="space-y-3">
+            {logs.map((log) => {
+              const hours = log.duration_hours ?? 3;
+              return (
+                <li key={log.id} className="rounded-[20px] border border-g-line bg-white p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <Link href={`/dashboard/logs/${log.id}/review`} className="min-w-0 flex-1">
+                      <p className="font-display text-[17px] font-bold text-g-navy">
+                        {log.child?.name ?? '—'} ·{' '}
+                        {new Date(log.log_date).toLocaleDateString(id ? 'id-ID' : 'en-GB', {
+                          weekday: 'long',
                           day: 'numeric',
+                          month: 'short',
                         })}
                       </p>
-                      <p className="mt-1 text-sm text-[#1A2B4C]/55">
-                        Durasi:{' '}
-                        <span className="font-semibold text-[#1A2B4C]">
-                          {(log.duration_hours ?? 3) % 1 === 0
-                            ? (log.duration_hours ?? 3)
-                            : Number((log.duration_hours ?? 3).toFixed(2))}{' '}
-                          jam
-                        </span>
+                    </Link>
+                    <span className="shrink-0 rounded-full bg-g-gray px-2.5 py-1 text-xs font-bold text-g-gray-ink">
+                      {fmtDuration(hours)}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold', getLogStatusBadgeClass(log.status))}>
+                      {statusLabel(log.status)}
+                    </span>
+                    {log.aba_session_id && (
+                      <span className="rounded-full bg-g-teal-bg px-2.5 py-1 text-xs font-bold text-g-teal-ink">
+                        Program ABA
+                      </span>
+                    )}
+                    {log.creator && user.role !== 'parent' && (
+                      <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', getCreatorBadgeClass(log.creator.role))}>
+                        {log.creator.role}: {log.creator.name}
+                      </span>
+                    )}
+                  </div>
+
+                  <ActivityLogEntryBody log={log} language={id ? 'id' : 'en'} compact />
+
+                  {log.behavior_notes && (
+                    <p className="mt-3 line-clamp-3 whitespace-pre-line text-[15px] leading-relaxed text-g-body">
+                      {log.behavior_notes}
+                    </p>
+                  )}
+
+                  {log.therapist_comment && (
+                    <div className="mt-3 rounded-2xl bg-g-teal-bg p-3">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-g-teal-ink">
+                        {id ? 'Komentar terapis' : 'Therapist comment'}
                       </p>
-
-                      <ActivityLogEntryBody
-                        log={log}
-                        language={language === 'id' ? 'id' : 'en'}
-                        compact
-                      />
-
-                      {log.rating && !log.aba_session_id && (
-                        <p className="mt-3 text-sm font-semibold text-[#1A2B4C]">
-                          Overall Rating:{' '}
-                          <span className="text-[#00736C]">{log.rating}/5</span>
-                        </p>
-                      )}
-
-                      {log.behavior_notes && (
-                        <div className="mt-4">
-                          <p className="mb-1 text-sm font-semibold text-[#1A2B4C]">Behavior Notes</p>
-                          <p className="whitespace-pre-line text-sm text-[#1A2B4C]/70">
-                            {log.behavior_notes}
-                          </p>
-                        </div>
-                      )}
-
-                      {log.ai_summary && (
-                        <div className="mt-4 rounded-xl border border-[#1A2B4C]/10 bg-[#1A2B4C]/5 p-4">
-                          <p className="mb-1 text-sm font-semibold text-[#1A2B4C]">AI Summary</p>
-                          <p className="whitespace-pre-line text-sm text-[#1A2B4C]/75">
-                            {log.ai_summary}
-                          </p>
-                        </div>
-                      )}
-
-                      {log.therapist_comment && (
-                        <div className="mt-4 rounded-xl border border-[#00C1B2]/20 bg-[#00C1B2]/5 p-4">
-                          <p className="mb-1 text-sm font-semibold text-[#1A2B4C]">
-                            Therapist Comment
-                          </p>
-                          <p className="whitespace-pre-line text-sm text-[#1A2B4C]/75">
-                            {log.therapist_comment}
-                          </p>
-                        </div>
-                      )}
+                      <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-g-body">{log.therapist_comment}</p>
                     </div>
+                  )}
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <Link href={`/dashboard/logs/${log.id}/review`}>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link href={`/dashboard/logs/${log.id}/review`}>
+                      <Button variant="outline" size="sm">
+                        {id ? 'Lihat detail' : 'View details'}
+                      </Button>
+                    </Link>
+                    {log.status === 'pending' && log.creator_id === user?.id && (
+                      <Link href={`/dashboard/logs/${log.id}/edit`}>
                         <Button variant="outline" size="sm">
-                          View Details
+                          {id ? 'Ubah' : 'Edit'}
                         </Button>
                       </Link>
-                      {log.child && (
-                        <Link href={`/dashboard/children/${log.child.id}`}>
-                          <Button variant="outline" size="sm">
-                            View Child
-                          </Button>
-                        </Link>
-                      )}
-                      {log.status === 'pending' && log.creator_id === user?.id && (
-                        <Link href={`/dashboard/logs/${log.id}/edit`}>
-                          <Button variant="brand" size="sm">
-                            Edit
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
+                    )}
                   </div>
-                </div>
-              </DashboardSectionCard>
-            ))}
-          </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </DashboardLayout>

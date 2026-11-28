@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PublicHeader } from '@/components/layout/PublicHeader';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -96,26 +97,8 @@ export default function CMSListPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="text-xl font-bold text-blue-600">
-                {siteName}
-              </Link>
-            </div>
-            <div className="flex items-center space-x-4">
-              <Link href="/login">
-                <Button variant="outline" size="sm">{language === 'id' ? 'Masuk' : 'Sign In'}</Button>
-              </Link>
-              <Link href="/register">
-                <Button size="sm">{language === 'id' ? 'Mulai' : 'Get Started'}</Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
+    <div className="min-h-screen bg-g-bg font-sans">
+      <PublicHeader />
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         {contentWrapper}
       </main>

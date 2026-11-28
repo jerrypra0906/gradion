@@ -50,10 +50,10 @@ function FieldShell({
       id={observationFieldDomId(obsIndex, fieldKey)}
       tabIndex={-1}
       className={[
-        'rounded-xl border p-4 focus:outline-none',
+        'rounded-2xl border p-4 focus:outline-none',
         missing
-          ? 'border-red-300 bg-red-50/40 ring-1 ring-red-200'
-          : 'border-[#E5E8EB] bg-[#FDF8F1]/40',
+          ? 'border-g-danger/40 bg-g-amber-bg ring-1 ring-g-danger/30'
+          : 'border-g-line bg-white',
         className ?? '',
       ].join(' ')}
     >
@@ -88,11 +88,11 @@ function ChoiceGroup({
   return (
     <fieldset className="min-w-0">
       {legend && (
-        <legend className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#1A2B4C]/55">
+        <legend className="mb-2 text-sm font-bold text-g-navy">
           {legend}
         </legend>
       )}
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         {choices.map((choice) => {
           const selected = value === choice.value;
           return (
@@ -103,11 +103,11 @@ function ChoiceGroup({
               aria-pressed={selected}
               onClick={() => onPick(selected ? '' : choice.value)}
               className={[
-                'flex min-h-[44px] w-full items-center rounded-lg border px-3 py-2 text-left text-sm transition',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/50',
+                'flex min-h-[52px] w-full items-center rounded-[14px] border-2 px-4 py-2 text-left text-[15px] transition',
+                'focus:outline-none focus-visible:ring-2 focus-visible:ring-g-teal/50',
                 selected
-                  ? 'border-[#00C1B2] bg-[#00C1B2]/10 font-semibold text-[#00776C]'
-                  : 'border-[#E5E8EB] bg-white text-[#1A2B4C] hover:border-[#00C1B2]/40',
+                  ? 'border-g-teal bg-g-teal-bg font-bold text-g-navy'
+                  : 'border-g-line bg-white text-g-navy hover:border-g-teal/50',
               ].join(' ')}
             >
               {labelForChoice(choice, language)}
@@ -119,7 +119,7 @@ function ChoiceGroup({
         <button
           type="button"
           onClick={() => onPick('')}
-          className="mt-1 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-medium text-[#1A2B4C]/55 underline underline-offset-2 hover:text-[#00736C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+          className="mt-1 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-medium text-[#152354]/55 underline underline-offset-2 hover:text-[#0E6B62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
         >
           {skip.label}
         </button>
@@ -131,7 +131,7 @@ function ChoiceGroup({
 function MissingHint({ show, language }: { show: boolean; language: 'en' | 'id' }) {
   if (!show) return null;
   return (
-    <p className="mt-2 text-xs font-medium text-red-600">
+    <p className="mt-2 text-sm font-bold text-g-danger">
       {language === 'id' ? 'Belum diisi' : 'Not filled in yet'}
     </p>
   );
@@ -140,13 +140,13 @@ function MissingHint({ show, language }: { show: boolean; language: 'en' | 'id' 
 function RequiredMark({ required, language }: { required: boolean; language: 'en' | 'id' }) {
   if (required) {
     return (
-      <span className="ml-0.5 font-semibold text-red-600" title={language === 'id' ? 'Wajib diisi' : 'Mandatory'}>
+      <span className="ml-0.5 font-bold text-g-danger" title={language === 'id' ? 'Wajib diisi' : 'Mandatory'}>
         *
       </span>
     );
   }
   return (
-    <span className="ml-1.5 text-xs font-normal text-[#1A2B4C]/45">
+    <span className="ml-1.5 text-xs font-normal text-[#152354]/45">
       {language === 'id' ? '(Opsional)' : '(Optional)'}
     </span>
   );
@@ -175,7 +175,7 @@ function FsField({
 
   return (
     <FieldShell fieldKey={field.key} obsIndex={obsIndex} missing={missing}>
-      <div className="mb-3 text-sm font-medium text-[#1A2B4C]">
+      <div className="mb-3 text-sm font-medium text-[#152354]">
         {labelForField(field, language)}
         <RequiredMark required={requiredNow} language={language} />
       </div>
@@ -225,7 +225,7 @@ function PercentField({
   const val = String(obs[field.key] ?? '');
   return (
     <FieldShell fieldKey={field.key} obsIndex={obsIndex} missing={missing}>
-      <div className="mb-2.5 block text-sm font-medium text-[#1A2B4C]">
+      <div className="mb-2.5 block text-sm font-medium text-[#152354]">
         {labelForField(field, language)}
         <RequiredMark required={isFieldRequiredNow(field, obs)} language={language} />
       </div>
@@ -244,7 +244,7 @@ function PercentField({
   );
 }
 
-function renderField(
+export function renderField(
   field: IOField,
   language: 'en' | 'id',
   obs: ObsFlatFormState,
@@ -282,7 +282,7 @@ function renderField(
   if (field.type === 'number_minutes') {
     return (
       <FieldShell key={field.key} fieldKey={field.key} obsIndex={obsIndex} missing={missing}>
-        <label className="mb-1 block text-sm font-medium text-[#1A2B4C]">
+        <label className="mb-1 block text-sm font-medium text-[#152354]">
           {labelForField(field, language)}
           <RequiredMark required={isFieldRequiredNow(field, obs)} language={language} />
         </label>
@@ -291,7 +291,7 @@ function renderField(
           min={0}
           value={obs[field.key] ?? ''}
           onChange={(e) => onChange({ ...obs, [field.key]: e.target.value })}
-          className="w-full rounded-lg border border-[#E5E8EB] bg-white px-3 py-2 text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+          className="w-full rounded-lg border border-[#E5E8EB] bg-white px-3 py-2 text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
         />
         <MissingHint show={missing} language={language} />
       </FieldShell>
@@ -305,7 +305,7 @@ function renderField(
       missing={missing}
       className="md:col-span-2"
     >
-      <label className="mb-1 block text-sm font-medium text-[#1A2B4C]">
+      <label className="mb-1 block text-sm font-medium text-[#152354]">
         {labelForField(field, language)}
         <RequiredMark required={isFieldRequiredNow(field, obs)} language={language} />
       </label>
@@ -314,7 +314,7 @@ function renderField(
         value={obs[field.key] ?? ''}
         onChange={(e) => onChange({ ...obs, [field.key]: e.target.value })}
         placeholder={language === 'id' ? 'Isi perilaku…' : 'Specify behavior…'}
-        className="w-full rounded-lg border border-[#E5E8EB] bg-white px-3 py-2 text-[#1A2B4C] placeholder:text-[#1A2B4C]/35 focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+        className="w-full rounded-lg border border-[#E5E8EB] bg-white px-3 py-2 text-[#152354] placeholder:text-[#152354]/35 focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
       />
       <MissingHint show={missing} language={language} />
     </FieldShell>
@@ -334,10 +334,10 @@ function renderSection(
   const missingHere = section.fields.filter((f) => missingKeys.has(f.key)).length;
   return (
     <div key={section.key} className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm">
-      <h2 className="mb-4 flex flex-wrap items-center gap-2 font-montserrat text-lg font-bold text-[#1A2B4C]">
+      <h2 className="mb-4 flex flex-wrap items-center gap-2 font-montserrat text-lg font-bold text-[#152354]">
         <span>
           {titleForSection(section, language)}{' '}
-          <span className="font-normal text-[#00736C]">— OBS {obsIndex + 1}</span>
+          <span className="font-normal text-[#0E6B62]">— OBS {obsIndex + 1}</span>
         </span>
         {missingHere > 0 && (
           <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
@@ -378,17 +378,17 @@ export function InitialObservationForm({
               <li key={section.key}>
                 <a
                   href={`#${observationFieldDomId(obsIndex, section.fields[0]?.key ?? section.key)}`}
-                  className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-[#1A2B4C] hover:bg-[#FDF8F1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                  className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-[#152354] hover:bg-[#FDF8F1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     {done && (
-                      <span className="text-[#00736C]" aria-hidden>
+                      <span className="text-[#0E6B62]" aria-hidden>
                         ✓
                       </span>
                     )}
                     <span className="truncate">{titleForSection(section, language)}</span>
                   </span>
-                  <span className="shrink-0 text-xs font-semibold text-[#1A2B4C]/50">
+                  <span className="shrink-0 text-xs font-semibold text-[#152354]/50">
                     {answered}/{total}
                   </span>
                 </a>
@@ -396,7 +396,7 @@ export function InitialObservationForm({
             );
           })}
         </ul>
-        <p className="mt-4 border-t border-[#E5E8EB] px-3 pt-4 text-xs leading-relaxed text-[#1A2B4C]/55">
+        <p className="mt-4 border-t border-[#E5E8EB] px-3 pt-4 text-xs leading-relaxed text-[#152354]/55">
           {language === 'id'
             ? 'Bisa berhenti kapan saja. Jawaban tersimpan sendiri.'
             : 'You can stop any time. Answers save themselves.'}
@@ -404,7 +404,7 @@ export function InitialObservationForm({
       </nav>
 
       <div className="space-y-6">
-        <p className="text-xs text-[#1A2B4C]/60">
+        <p className="text-xs text-[#152354]/60">
           <span className="font-semibold text-red-600">*</span>{' '}
           {language === 'id'
             ? 'wajib diisi · kolom lain bertanda (Opsional)'

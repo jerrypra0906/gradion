@@ -292,7 +292,7 @@ export function WeeklyProgramPageContent() {
           </Button>
           <Link
             href={`/dashboard/children/${childId}`}
-            className="inline-flex min-h-[44px] items-center rounded px-2 text-sm font-medium text-[#00736C] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+            className="inline-flex min-h-[44px] items-center rounded px-2 text-sm font-medium text-[#0E6B62] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
           >
             {language === 'id' ? 'Lihat detail anak' : 'See child details'} ›
           </Link>
@@ -306,17 +306,17 @@ export function WeeklyProgramPageContent() {
 
         {/* Never show the other language without saying why. */}
         {planLanguage.untranslated && (
-          <div className="rounded-xl border border-[#FFB900]/35 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C]">
+          <div className="rounded-xl border border-[#FFB900]/35 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
             {planLanguageNotice(planLanguage.reason, language)}
           </div>
         )}
 
         {!week && (
-          <div className="rounded-2xl border border-[#E5E8EB] bg-white p-6 text-sm text-[#1A2B4C]/70">
+          <div className="rounded-2xl border border-[#E5E8EB] bg-white p-6 text-sm text-[#152354]/70">
             {t('abaProgramNoWeekYet')}{' '}
             <Link
               href={`/dashboard/children/${childId}`}
-              className="font-semibold text-[#00736C] underline"
+              className="font-semibold text-[#0E6B62] underline"
             >
               {language === 'id' ? 'Buka halaman anak' : 'Open the child page'}
             </Link>
@@ -324,7 +324,7 @@ export function WeeklyProgramPageContent() {
         )}
 
         {awaitingReview && (
-          <div className="rounded-2xl border border-[#FFB900]/30 bg-[#FFB900]/10 p-5 text-sm text-[#1A2B4C]">
+          <div className="rounded-2xl border border-[#FFB900]/30 bg-[#FFB900]/10 p-5 text-sm text-[#152354]">
             {language === 'id'
               ? 'Program mingguan ini sedang diperiksa tim klinis Gradion. Program akan bisa dijalankan begitu disetujui — kami kirim email saat siap.'
               : 'This weekly program is being checked by the Gradion clinical team. It can be run once approved — we will email you when it is ready.'}
@@ -334,8 +334,8 @@ export function WeeklyProgramPageContent() {
         {week && !awaitingReview && (
           <>
             {/* The one button this page exists for. */}
-            <div className="rounded-2xl border border-[#00C1B2]/30 bg-[#1A2B4C] px-5 py-6 text-white sm:px-6">
-              <div className="text-xs font-semibold uppercase tracking-wide text-[#00C1B2]">
+            <div className="rounded-2xl border border-[#2BBFAB]/30 bg-[#152354] px-5 py-6 text-white sm:px-6">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[#2BBFAB]">
                 {language === 'id' ? 'Latihan hari ini' : "Today's practice"}
               </div>
               <div className="mt-1 font-montserrat text-2xl font-bold">
@@ -369,19 +369,19 @@ export function WeeklyProgramPageContent() {
                 type="button"
                 onClick={startPrint}
                 disabled={starting}
-                className="mt-2 block w-full rounded py-2 text-center text-xs font-medium text-white/70 underline underline-offset-2 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/50"
+                className="mt-2 block w-full rounded py-2 text-center text-xs font-medium text-white/70 underline underline-offset-2 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/50"
               >
                 {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
               </button>
             </div>
 
             {printOpen && (
-              <div className="space-y-3 rounded-2xl border border-[#00C1B2]/25 bg-[#00C1B2]/5 p-5">
-                <div className="text-sm font-bold text-[#1A2B4C]">
+              <div className="space-y-3 rounded-2xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 p-5">
+                <div className="text-sm font-bold text-[#152354]">
                   {t('abaProgramModeUpload')}
                 </div>
                 <a
-                  className="block text-sm font-medium text-[#00736C] underline hover:text-[#005E58]"
+                  className="block text-sm font-medium text-[#0E6B62] underline hover:text-[#005E58]"
                   href="/therapy-notes-mr-andrew.pdf"
                   target="_blank"
                   rel="noreferrer"
@@ -390,28 +390,28 @@ export function WeeklyProgramPageContent() {
                 </a>
                 {printSessionId && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[#1A2B4C]/70">
+                    <label className="mb-1 block text-xs font-medium text-[#152354]/70">
                       {t('abaProgramUploadPhoto')}
                     </label>
                     <input
                       type="file"
                       accept="image/*"
                       disabled={uploading}
-                      className="text-sm text-[#1A2B4C]"
+                      className="text-sm text-[#152354]"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) void handleUpload(f);
                       }}
                     />
                     {uploading && (
-                      <div className="mt-2 text-xs text-[#00736C]">{t('abaProgramUploading')}</div>
+                      <div className="mt-2 text-xs text-[#0E6B62]">{t('abaProgramUploading')}</div>
                     )}
                   </div>
                 )}
                 <button
                   type="button"
                   onClick={() => setPrintOpen(false)}
-                  className="inline-flex min-h-[44px] items-center rounded px-1 text-xs font-medium text-[#1A2B4C]/60 underline underline-offset-2 hover:text-[#00736C]"
+                  className="inline-flex min-h-[44px] items-center rounded px-1 text-xs font-medium text-[#152354]/60 underline underline-offset-2 hover:text-[#0E6B62]"
                 >
                   {language === 'id' ? '← Kembali ke panduan di website' : '← Back to the guided session'}
                 </button>
@@ -420,19 +420,19 @@ export function WeeklyProgramPageContent() {
 
             {/* The gate, answer first. */}
             {progressGate && remainingToGate !== null && remainingToGate > 0 && (
-              <div className="rounded-2xl border border-[#00C1B2]/25 bg-[#00C1B2]/5 p-5 text-sm text-[#1A2B4C]">
+              <div className="rounded-2xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 p-5 text-sm text-[#152354]">
                 <p className="font-montserrat text-xl font-bold">
                   {language === 'id'
                     ? `${remainingToGate} sesi lagi`
                     : `${remainingToGate} more ${remainingToGate === 1 ? 'session' : 'sessions'}`}
                 </p>
-                <p className="mt-1 leading-relaxed text-[#1A2B4C]/80">
+                <p className="mt-1 leading-relaxed text-[#152354]/80">
                   {language === 'id'
                     ? `${blockingProgram ? `${blockingProgram} perlu` : 'Program ini perlu'} ${remainingToGate} sesi lagi. Setelah itu Gradion menyiapkan tahap berikutnya untuk ${child?.name ?? 'ananda'} secara otomatis.`
                     : `${blockingProgram ? `${blockingProgram} needs` : 'This program needs'} ${remainingToGate} more ${remainingToGate === 1 ? 'session' : 'sessions'}. After that Gradion prepares the next stage for ${child?.name ?? 'your child'} automatically.`}
                 </p>
                 {consolidating && progressGate.avg_score_pct !== null && (
-                  <p className="mt-1 leading-relaxed text-[#1A2B4C]/70">
+                  <p className="mt-1 leading-relaxed text-[#152354]/70">
                     {language === 'id'
                       ? `Rata-rata skor saat ini ${progressGate.avg_score_pct}%, jadi tahap berikutnya akan memantapkan program yang sekarang sambil menambah yang baru — bukan mengulang dari awal.`
                       : `The average score is ${progressGate.avg_score_pct}%, so the next stage will consolidate the current programs and add to them — it is not a restart.`}
@@ -442,12 +442,12 @@ export function WeeklyProgramPageContent() {
                   type="button"
                   onClick={() => setShowGateRule((v) => !v)}
                   aria-expanded={showGateRule}
-                  className="mt-2 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-semibold text-[#00736C] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                  className="mt-2 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-semibold text-[#0E6B62] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
                 >
                   {language === 'id' ? 'Kenapa segitu?' : 'Why that many?'}
                 </button>
                 {showGateRule && (
-                  <p className="mt-1 text-xs leading-relaxed text-[#1A2B4C]/65">
+                  <p className="mt-1 text-xs leading-relaxed text-[#152354]/65">
                     {language === 'id'
                       ? `Tahap berikutnya dibuat otomatis saat rata-rata skor ≥75% dan setiap program sudah dijalankan minimal 3×. Kalau rata-rata masih di bawah 75%, tahap berikutnya dibuat setelah setiap program dijalankan 6×, dan program lama dibawa lagi.`
                       : `The next stage is generated automatically once the average score is 75% or more and every program has been run at least 3 times. If the average is still below 75%, it is generated once every program has been run 6 times, carrying the current programs over.`}
@@ -460,7 +460,7 @@ export function WeeklyProgramPageContent() {
             {programs.length > 0 && (
               <div className="overflow-hidden rounded-2xl border border-[#E5E8EB] bg-white">
                 <div className="border-b border-[#E5E8EB] bg-[#FDF8F1]/50 px-5 py-3">
-                  <h2 className="font-montserrat text-sm font-bold text-[#1A2B4C]">
+                  <h2 className="font-montserrat text-sm font-bold text-[#152354]">
                     {language === 'id' ? 'Program minggu ini' : "This week's programs"}
                   </h2>
                 </div>
@@ -476,21 +476,21 @@ export function WeeklyProgramPageContent() {
                         className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"
                       >
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#1A2B4C]">{String(p.name ?? '')}</div>
+                          <div className="font-semibold text-[#152354]">{String(p.name ?? '')}</div>
                           {Array.isArray(p.targets) && p.targets.length > 0 && (
-                            <div className="mt-0.5 truncate text-xs text-[#1A2B4C]/60">
+                            <div className="mt-0.5 truncate text-xs text-[#152354]/60">
                               {(p.targets as string[]).join(' · ')}
                             </div>
                           )}
                         </div>
                         <div className="shrink-0 text-right">
-                          <div className="text-xs text-[#1A2B4C]/55">
+                          <div className="text-xs text-[#152354]/55">
                             {executed} {language === 'id' ? 'dari' : 'of'} {requiredRuns}
                           </div>
                           <div
                             className={cn(
                               'text-xs font-bold',
-                              remaining > 0 ? 'text-[#1A2B4C]' : 'text-[#00736C]',
+                              remaining > 0 ? 'text-[#152354]' : 'text-[#0E6B62]',
                             )}
                           >
                             {remaining > 0

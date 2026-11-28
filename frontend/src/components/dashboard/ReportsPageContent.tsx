@@ -259,9 +259,9 @@ export function ReportsPageContent() {
   if (loadingChildren) {
     return (
       <DashboardLayout>
-        <div className="space-y-8">
-          <div className="h-32 animate-pulse rounded-2xl bg-[#1A2B4C]/10" />
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="space-y-4 lg:space-y-6">
+          <div className="h-32 animate-pulse rounded-2xl bg-[#152354]/10" />
+          <div className="grid grid-cols-2 gap-2.5 lg:gap-4">
             {[1, 2].map((i) => (
               <div key={i} className="h-28 animate-pulse rounded-2xl border border-[#E5E8EB] bg-white" />
             ))}
@@ -274,7 +274,7 @@ export function ReportsPageContent() {
   if (children.length === 0) {
     return (
       <DashboardLayout>
-        <div className="space-y-8">
+        <div className="space-y-4 lg:space-y-6">
           <DashboardPageHeader
             icon={BarChart3}
             title={t('reportsAndCharts')}
@@ -282,7 +282,7 @@ export function ReportsPageContent() {
           />
           <DashboardSectionCard>
             <div className="py-10 text-center">
-              <p className="mb-4 text-[#1A2B4C]/60">No children available yet.</p>
+              <p className="mb-4 text-[#152354]/60">No children available yet.</p>
               {user.role === 'parent' && (
                 <Link href="/dashboard/children/new">
                   <Button variant="brand" className="gap-2">
@@ -300,7 +300,7 @@ export function ReportsPageContent() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8">
+      <div className="space-y-4 lg:space-y-6">
         <DashboardPageHeader
           icon={BarChart3}
           title={t('reportsAndCharts')}
@@ -310,15 +310,15 @@ export function ReportsPageContent() {
         <DashboardSectionCard title="Filter laporan">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="w-full lg:max-w-xs">
-              <label htmlFor="childSelect" className="mb-1.5 block text-sm font-medium text-[#1A2B4C]/70">
+              <label htmlFor="childSelect" className="mb-1.5 block text-sm font-bold text-g-navy">
                 Anak
               </label>
               <select
                 id="childSelect"
                 value={selectedChildId}
                 onChange={(e) => setSelectedChildId(e.target.value)}
-                className="w-full rounded-xl border border-[#E5E8EB] px-4 py-2.5 text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
-                style={{ WebkitTextFillColor: '#1A2B4C', color: '#1A2B4C' }}
+                className="w-full min-h-[52px] rounded-[14px] border-2 border-g-line px-4 text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
+                style={{ WebkitTextFillColor: '#152354', color: '#152354' }}
               >
                 {children.map((child) => (
                   <option key={child.id} value={child.id.toString()}>
@@ -327,9 +327,9 @@ export function ReportsPageContent() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
               <div>
-                <label htmlFor="startDate" className="mb-1.5 block text-sm font-medium text-[#1A2B4C]/70">
+                <label htmlFor="startDate" className="mb-1.5 block text-sm font-bold text-g-navy">
                   {t('fromLabel')}
                 </label>
                 <input
@@ -341,12 +341,12 @@ export function ReportsPageContent() {
                     if (newStart <= endDate) setStartDate(newStart);
                   }}
                   max={endDate}
-                  className="w-full rounded-xl border border-[#E5E8EB] px-3 py-2.5 text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30 sm:w-auto"
-                  style={{ WebkitTextFillColor: '#1A2B4C', color: '#1A2B4C' }}
+                  className="w-full min-h-[52px] rounded-[14px] border-2 border-g-line px-3 text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30 sm:w-auto"
+                  style={{ WebkitTextFillColor: '#152354', color: '#152354' }}
                 />
               </div>
               <div>
-                <label htmlFor="endDate" className="mb-1.5 block text-sm font-medium text-[#1A2B4C]/70">
+                <label htmlFor="endDate" className="mb-1.5 block text-sm font-bold text-g-navy">
                   {t('toLabel')}
                 </label>
                 <input
@@ -359,11 +359,40 @@ export function ReportsPageContent() {
                   }}
                   min={startDate}
                   max={new Date().toISOString().split('T')[0]}
-                  className="w-full rounded-xl border border-[#E5E8EB] px-3 py-2.5 text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30 sm:w-auto"
-                  style={{ WebkitTextFillColor: '#1A2B4C', color: '#1A2B4C' }}
+                  className="w-full min-h-[52px] rounded-[14px] border-2 border-g-line px-3 text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30 sm:w-auto"
+                  style={{ WebkitTextFillColor: '#152354', color: '#152354' }}
                 />
               </div>
             </div>
+          </div>
+          {/* Quick ranges from the design: one tap instead of two date pickers. */}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {([
+              [30, language === 'id' ? '30 hari' : '30 days'],
+              [7, language === 'id' ? '7 hari' : '7 days'],
+              [90, language === 'id' ? '3 bulan' : '3 months'],
+            ] as const).map(([days, label]) => {
+              const today = new Date().toISOString().split('T')[0];
+              const from = new Date(Date.now() - (days - 1) * 86400000).toISOString().split('T')[0];
+              const on = endDate === today && startDate === from;
+              return (
+                <button
+                  key={days}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setEndDate(today);
+                    setStartDate(from);
+                  }}
+                  className={cn(
+                    'min-h-[44px] rounded-full border-2 px-4 text-sm',
+                    on ? 'border-g-teal bg-g-teal-bg font-bold text-g-navy' : 'border-g-line bg-white text-g-navy',
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </DashboardSectionCard>
 
@@ -377,7 +406,7 @@ export function ReportsPageContent() {
         )}
 
         {loadingReport ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 lg:gap-4">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-40 animate-pulse rounded-2xl border border-[#E5E8EB] bg-white" />
             ))}
@@ -387,7 +416,7 @@ export function ReportsPageContent() {
             {/* AI Summary and Recommendations */}
             {canSeeAISummary && (
               <DashboardSectionCard
-                className="border-[#00C1B2]/20 bg-gradient-to-br from-[#00C1B2]/5 to-[#1A2B4C]/5"
+                className="border-[#2BBFAB]/20 bg-gradient-to-br from-[#2BBFAB]/5 to-[#152354]/5"
                 title={
                   <span className="flex items-center gap-2">
                     <span aria-hidden>🤖</span>
@@ -419,8 +448,8 @@ export function ReportsPageContent() {
                 )}
 
                 {loadingAI && (
-                  <div className="py-8 text-center text-[#1A2B4C]/60">
-                    <div className="mb-2 inline-block h-8 w-8 animate-spin rounded-full border-b-2 border-[#00C1B2]" />
+                  <div className="py-8 text-center text-[#152354]/60">
+                    <div className="mb-2 inline-block h-8 w-8 animate-spin rounded-full border-b-2 border-[#2BBFAB]" />
                     <p>{t('analyzingData')}</p>
                   </div>
                 )}
@@ -441,7 +470,7 @@ export function ReportsPageContent() {
                         }
                       >
                         {copiedSection === 'all' ? (
-                          <Check className="h-4 w-4 text-[#00736C]" aria-hidden />
+                          <Check className="h-4 w-4 text-[#0E6B62]" aria-hidden />
                         ) : (
                           <Copy className="h-4 w-4" aria-hidden />
                         )}
@@ -461,53 +490,53 @@ export function ReportsPageContent() {
 
                     <div className="rounded-xl border border-[#E5E8EB] bg-white p-5">
                       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-                        <h3 className="flex items-center gap-2 font-montserrat text-lg font-bold text-[#1A2B4C]">
+                        <h3 className="flex items-center gap-2 font-montserrat text-lg font-bold text-[#152354]">
                           <span aria-hidden>📊</span>
                           {t('summaryLabel')}
                         </h3>
                         <button
                           type="button"
                           onClick={() => copyToClipboard('summary', aiSummary.summary)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1A2B4C]/70 hover:bg-[#FDF8F1]"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#152354]/70 hover:bg-[#FDF8F1]"
                         >
                           {copiedSection === 'summary' ? (
-                            <Check className="h-3.5 w-3.5 text-[#00736C]" aria-hidden />
+                            <Check className="h-3.5 w-3.5 text-[#0E6B62]" aria-hidden />
                           ) : (
                             <Copy className="h-3.5 w-3.5" aria-hidden />
                           )}
                           {copiedSection === 'summary' ? t('copied') : t('copy')}
                         </button>
                       </div>
-                      <div className="prose prose-sm max-w-none text-[#1A2B4C]/80">
+                      <div className="prose prose-sm max-w-none text-[#152354]/80">
                         <ReactMarkdown>{aiSummary.summary}</ReactMarkdown>
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-[#00C1B2]/20 bg-white p-5">
+                    <div className="rounded-xl border border-[#2BBFAB]/20 bg-white p-5">
                       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h3 className="flex items-center gap-2 font-montserrat text-lg font-bold text-[#1A2B4C]">
+                          <h3 className="flex items-center gap-2 font-montserrat text-lg font-bold text-[#152354]">
                             <span aria-hidden>🎯</span>
                             {t('esdmActivityPrescription')}
                           </h3>
-                          <p className="mt-1 text-xs text-[#1A2B4C]/55">
+                          <p className="mt-1 text-xs text-[#152354]/55">
                             {t('recommendationsLabel')} — 15 min joint activity routines
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => copyToClipboard('rec', aiSummary.recommendations)}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1A2B4C]/70 hover:bg-[#FDF8F1]"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#152354]/70 hover:bg-[#FDF8F1]"
                         >
                           {copiedSection === 'rec' ? (
-                            <Check className="h-3.5 w-3.5 text-[#00736C]" aria-hidden />
+                            <Check className="h-3.5 w-3.5 text-[#0E6B62]" aria-hidden />
                           ) : (
                             <Copy className="h-3.5 w-3.5" aria-hidden />
                           )}
                           {copiedSection === 'rec' ? t('copied') : t('copy')}
                         </button>
                       </div>
-                      <div className="prose prose-sm max-w-none text-[#1A2B4C]/80">
+                      <div className="prose prose-sm max-w-none text-[#152354]/80">
                         <ReactMarkdown>{aiSummary.recommendations}</ReactMarkdown>
                       </div>
                     </div>
@@ -542,14 +571,14 @@ export function ReportsPageContent() {
                     <Line
                       type="monotone"
                       dataKey="count"
-                      stroke="#00C1B2"
+                      stroke="#2BBFAB"
                       strokeWidth={2}
                       dot={false}
                     />
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="py-12 text-center text-[#1A2B4C]/55">{t('noLogsInRange')}</div>
+                <div className="py-12 text-center text-[#152354]/55">{t('noLogsInRange')}</div>
               )}
             </DashboardSectionCard>
 
@@ -568,13 +597,13 @@ export function ReportsPageContent() {
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fill: '#1A2B4C', fontSize: 12 }}
+                      tick={{ fill: '#152354', fontSize: 12 }}
                     />
                     <YAxis
                       type="category"
                       dataKey="skill"
                       width={skillsChartConfig.yAxisWidth}
-                      tick={{ fill: '#1A2B4C', fontSize: 11 }}
+                      tick={{ fill: '#152354', fontSize: 11 }}
                       tickFormatter={(value) => truncateChartLabel(String(value))}
                     />
                     <Tooltip
@@ -586,11 +615,11 @@ export function ReportsPageContent() {
                         fontSize: 13,
                       }}
                     />
-                    <Bar dataKey="count" fill="#00C1B2" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="count" fill="#2BBFAB" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="py-12 text-center text-[#1A2B4C]/55">{t('noSkillData')}</div>
+                <div className="py-12 text-center text-[#152354]/55">{t('noSkillData')}</div>
               )}
             </DashboardSectionCard>
 
@@ -606,7 +635,7 @@ export function ReportsPageContent() {
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="py-12 text-center text-[#1A2B4C]/55">{t('noGoalsYet')}</div>
+                <div className="py-12 text-center text-[#152354]/55">{t('noGoalsYet')}</div>
               )}
             </DashboardSectionCard>
 
@@ -616,7 +645,7 @@ export function ReportsPageContent() {
               action={
                 <Link
                   href="/dashboard/logs"
-                  className="text-sm font-semibold text-[#00736C] hover:text-[#005E58] transition-colors"
+                  className="text-sm font-semibold text-[#0E6B62] hover:text-[#005E58] transition-colors"
                 >
                   {t('viewAllLogs')}
                 </Link>
@@ -628,14 +657,14 @@ export function ReportsPageContent() {
                     <Link
                       key={log.id}
                       href={`/dashboard/logs/${log.id}/review`}
-                      className="block rounded-xl border border-[#E5E8EB] bg-white p-4 transition-all hover:border-[#00C1B2]/30 hover:shadow-md"
+                      className="block rounded-xl border border-[#E5E8EB] bg-white p-4 transition-all hover:border-[#2BBFAB]/30 hover:shadow-md"
                     >
                       <div className="min-w-0">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
-                          <p className="font-semibold text-[#1A2B4C]">
+                          <p className="font-semibold text-[#152354]">
                             {new Date(log.log_date).toLocaleDateString()}
                           </p>
-                          <span className="text-xs text-[#1A2B4C]/50">
+                          <span className="text-xs text-[#152354]/50">
                             ·{' '}
                             {(log.duration_hours ?? 3) % 1 === 0
                               ? (log.duration_hours ?? 3)
@@ -643,14 +672,14 @@ export function ReportsPageContent() {
                             h
                           </span>
                           {log.aba_session_id && (
-                            <span className="rounded-full border border-[#1A2B4C]/15 bg-[#1A2B4C]/5 px-2.5 py-0.5 text-xs font-semibold text-[#1A2B4C]/70">
+                            <span className="rounded-full border border-[#152354]/15 bg-[#152354]/5 px-2.5 py-0.5 text-xs font-semibold text-[#152354]/70">
                               {language === 'id' ? 'Program ABA' : 'ABA Program'}
                             </span>
                           )}
                         </div>
-                        <p className="mb-2 text-sm text-[#1A2B4C]/70">
+                        <p className="mb-2 text-sm text-[#152354]/70">
                           {t('createdByLabel')}:{' '}
-                          <span className="font-medium text-[#1A2B4C]">
+                          <span className="font-medium text-[#152354]">
                             {log.creator?.name ||
                               (log.creator_role === 'parent'
                                 ? 'Parent'
@@ -675,9 +704,9 @@ export function ReportsPageContent() {
                           compact
                         />
                         {log.therapist_comment && (
-                          <div className="mt-2 rounded-lg border border-[#00C1B2]/20 bg-[#00C1B2]/5 p-2">
-                            <p className="text-xs font-medium text-[#00736C]">Review Comment:</p>
-                            <p className="text-sm text-[#1A2B4C]/80">{log.therapist_comment}</p>
+                          <div className="mt-2 rounded-lg border border-[#2BBFAB]/20 bg-[#2BBFAB]/5 p-2">
+                            <p className="text-xs font-medium text-[#0E6B62]">Review Comment:</p>
+                            <p className="text-sm text-[#152354]/80">{log.therapist_comment}</p>
                           </div>
                         )}
                       </div>
@@ -685,13 +714,13 @@ export function ReportsPageContent() {
                   ))}
                 </div>
               ) : (
-                <div className="py-12 text-center text-[#1A2B4C]/55">{t('noRecentLogs')}</div>
+                <div className="py-12 text-center text-[#152354]/55">{t('noRecentLogs')}</div>
               )}
             </DashboardSectionCard>
           </div>
         ) : (
           <DashboardSectionCard>
-            <div className="py-10 text-center text-[#1A2B4C]/60">
+            <div className="py-10 text-center text-[#152354]/60">
               {t('selectChildToGenerateReport')}
             </div>
           </DashboardSectionCard>

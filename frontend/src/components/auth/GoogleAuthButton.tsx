@@ -80,7 +80,7 @@ export function GoogleAuthButton({
                 href="/cms/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-gradion-teal-strong-strong hover:text-gradion-teal-strong-strong-hover underline"
+                className="font-semibold text-g-teal-ink hover:text-g-navy underline"
                 onClick={(e) => e.stopPropagation()}
               >
                 Kebijakan Privasi

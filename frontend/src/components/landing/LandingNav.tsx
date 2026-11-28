@@ -17,53 +17,40 @@ export function LandingNav({ cmsContent, loading = false }: LandingNavProps) {
 
   if (loading) {
     return (
-      <header className="absolute top-0 left-0 right-0 z-50">
-        <div className="bg-white border-b border-[#E5E8EB] h-16 md:h-[4.5rem]" />
+      <header className="absolute left-0 right-0 top-0 z-50">
+        <div className="h-16 border-b border-g-line bg-white md:h-[4.5rem]" />
       </header>
     );
   }
 
   return (
-    <header className="absolute top-0 left-0 right-0 z-50">
-      <div className="bg-white border-b border-[#E5E8EB]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16 md:h-[4.5rem]">
-            <Link
-              href="/"
-              className="flex items-center rounded-lg -ml-1 px-1 py-1 transition-opacity hover:opacity-85"
-            >
-              <GradionLogo size="xl" />
+    <header className="absolute left-0 right-0 top-0 z-50">
+      <div className="border-b border-g-line bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 md:h-[4.5rem] lg:px-8">
+          <Link href="/" className="-ml-1 flex items-center rounded-lg px-1 py-1 transition-opacity hover:opacity-85">
+            <GradionLogo size="md" />
+          </Link>
+          <nav className="flex items-center gap-2 sm:gap-4" aria-label="Akun">
+            <a href="#features" className="hidden px-2 text-sm font-bold text-g-navy hover:text-g-teal-ink md:inline">
+              {language === 'id' ? 'Fitur' : 'Features'}
+            </a>
+            <a href="#pricing" className="hidden px-2 text-sm font-bold text-g-navy hover:text-g-teal-ink md:inline">
+              {language === 'id' ? 'Harga' : 'Pricing'}
+            </a>
+            <Link href="/resources" className="hidden px-2 text-sm font-bold text-g-navy hover:text-g-teal-ink md:inline">
+              {language === 'id' ? 'Pusat Pengetahuan' : 'Knowledge hub'}
             </Link>
-
-            {/* Desktop nav links intentionally hidden for landing page */}
-
-            <div className="hidden md:flex items-center gap-3">
-              <Link
-                href="/login"
-                className="text-sm font-medium text-gradion-navy/80 hover:text-gradion-navy px-3 py-2 transition-colors"
-              >
-                {content.loginLabel}
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex items-center px-5 py-2.5 rounded-full bg-[#00736C] text-white text-sm font-semibold hover:bg-[#005E58] shadow-md shadow-[#00736C]/20 transition-all"
-              >
-                {content.registerLabel}
-              </Link>
-            </div>
-
-            <div className="md:hidden flex items-center gap-2">
-              <Link href="/login" className="text-gradion-navy/80 text-sm font-medium px-2 py-2">
-                {content.loginLabel}
-              </Link>
-              <Link
-                href="/register"
-                className="px-4 py-2 rounded-full bg-[#00736C] text-white text-sm font-semibold hover:bg-[#005E58]"
-              >
-                {content.mobileRegisterLabel}
-              </Link>
-            </div>
-          </div>
+            <Link href="/login" className="flex min-h-[44px] items-center px-2 text-sm font-bold text-g-teal-ink underline underline-offset-2">
+              {content.loginLabel}
+            </Link>
+            <Link
+              href="/register"
+              className="flex min-h-[44px] items-center rounded-xl bg-g-navy px-4 text-sm font-bold text-white hover:bg-[#0b1433]"
+            >
+              <span className="md:hidden">{content.mobileRegisterLabel}</span>
+              <span className="hidden md:inline">{content.registerLabel}</span>
+            </Link>
+          </nav>
         </div>
       </div>
     </header>

@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { CMSContent } from '@/lib/api';
 import { parseLandingSection } from '@/lib/landingCms';
-import { ArrowRight } from 'lucide-react';
 import { useTranslation } from '@/hooks/useTranslation';
+import { Eyebrow } from '@/components/landing/ParentChildIllustration';
 
 interface StepsSectionProps {
   cmsContent: CMSContent | null;
@@ -15,39 +15,40 @@ export function StepsSection({ cmsContent, loading }: StepsSectionProps) {
   const { language } = useTranslation();
   const content = parseLandingSection('steps', cmsContent, language);
 
+  const dots = ['bg-g-navy text-white', 'bg-g-teal text-g-navy', 'bg-g-amber text-g-navy'];
   return (
-    <section className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-14">
-          <h2 className="text-3xl md:text-4xl font-bold text-[#1A2B4C] mb-4">{content.title}</h2>
+    <section className="bg-white py-12 md:py-20">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+        <div className="mb-8 max-w-2xl">
+          <Eyebrow>{language === 'id' ? 'Cara kerja' : 'How it works'}</Eyebrow>
+          <h2 className="mt-2 font-display text-[26px] font-extrabold leading-tight text-g-navy md:text-4xl">{content.title}</h2>
           {loading ? (
-            <div className="h-8 bg-gray-100 animate-pulse rounded max-w-xl mx-auto" />
+            <div className="mt-3 h-8 max-w-xl animate-pulse rounded bg-g-gray" />
           ) : (
-            <p className="text-gray-600 text-lg max-w-2xl mx-auto">{content.subtitle}</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-g-body md:text-lg">{content.subtitle}</p>
           )}
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+        <ol className="grid gap-5 md:grid-cols-3 md:gap-8">
           {content.steps.map((item, index) => (
-            <div key={`${item.title}-${index}`} className="text-center">
-              <div className="w-14 h-14 rounded-full bg-[#00736C] text-white font-bold text-xl flex items-center justify-center mx-auto mb-5">
+            <li key={`${item.title}-${index}`} className="flex gap-4 md:flex-col">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display font-extrabold ${dots[index % dots.length]}`}>
                 {index + 1}
+              </span>
+              <div>
+                <h3 className="font-display text-[17px] font-bold text-g-navy">{item.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-g-mut">{item.description}</p>
               </div>
-              <h3 className="text-lg font-bold text-[#1A2B4C] mb-2">{item.title}</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">{item.description}</p>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
 
-        <div className="text-center mt-12">
-          <Link
-            href={content.cta.href}
-            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-[#00736C] text-white font-semibold hover:bg-[#005E58] transition-colors"
-          >
-            {content.cta.label}
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
+        <Link
+          href={content.cta.href}
+          className="mt-8 flex min-h-[52px] items-center justify-center rounded-2xl bg-g-navy px-8 font-bold text-white hover:bg-[#0b1433] md:inline-flex"
+        >
+          {content.cta.label}
+        </Link>
       </div>
     </section>
   );

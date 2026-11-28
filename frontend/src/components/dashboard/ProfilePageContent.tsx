@@ -3,7 +3,19 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, Compass, Copy, Fingerprint, KeyRound, Sparkles, User } from 'lucide-react';
+import {
+  Check,
+  ChevronRight,
+  Compass,
+  Copy,
+  Fingerprint,
+  Globe,
+  KeyRound,
+  LogOut,
+  Shield,
+  Sparkles,
+} from 'lucide-react';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import {
   BiometricCredential,
   biometricIsAvailable,
@@ -92,7 +104,7 @@ import { cn } from '@/lib/utils';
 
 export function ProfilePageContent() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const { t, language } = useTranslation();
   const [subscriptionData, setSubscriptionData] = useState<SubscriptionData | null>(null);
   const [availablePlans, setAvailablePlans] = useState<AvailablePlans | null>(null);
@@ -411,7 +423,7 @@ export function ProfilePageContent() {
     return (
       <DashboardLayout>
         <div className="space-y-8">
-          <div className="h-32 animate-pulse rounded-2xl bg-[#1A2B4C]/10" />
+          <div className="h-32 animate-pulse rounded-2xl bg-[#152354]/10" />
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-48 animate-pulse rounded-2xl border border-[#E5E8EB] bg-white" />
           ))}
@@ -445,31 +457,28 @@ export function ProfilePageContent() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8">
-        <DashboardPageHeader
-          icon={User}
-          title={t('profile')}
-          subtitle="Kelola informasi akun, langganan, dan reward Anda"
-          action={
+      <div className="mx-auto max-w-3xl space-y-4 lg:space-y-6">
+        <DashboardPageHeader title={language === 'id' ? 'Profil' : 'Profile'} />
+
+        {/* Design C9: avatar + name + role chip */}
+        <div className="flex items-center gap-3.5">
+          <span
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-g-teal font-display text-xl font-extrabold text-g-navy"
+            aria-hidden
+          >
+            {(user.name || '?').charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-display text-[19px] font-bold text-g-navy">{user.name}</p>
             <span
               className={cn(
-                'inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold capitalize',
-                getRoleBadgeClass(user.role),
+                'mt-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold capitalize',
+                user.role === 'parent' ? 'bg-g-teal-bg text-g-teal-ink' : getRoleBadgeClass(user.role),
               )}
             >
-              {user.role}
+              {user.role === 'parent' ? (language === 'id' ? 'Orang tua' : 'Parent') : user.role}
             </span>
-          }
-        />
-
-        {/* The dashboard tour used to own the only button above the fold there. */}
-        <div className="flex justify-end">
-          <Link href="/dashboard?tour=1">
-            <Button variant="outline" size="sm" className="gap-2">
-              <Compass className="h-4 w-4" aria-hidden />
-              {language === 'id' ? 'Lihat tur lagi' : 'Replay the tour'}
-            </Button>
-          </Link>
+          </div>
         </div>
 
         <DashboardSectionCard
@@ -485,7 +494,7 @@ export function ProfilePageContent() {
           {isEditing ? (
             <div className="space-y-4">
               <Input variant="brand" label="Name" type="text" value={user.name} disabled />
-              <p className="-mt-2 text-xs text-[#1A2B4C]/50">Name cannot be changed</p>
+              <p className="-mt-2 text-xs text-[#152354]/50">Name cannot be changed</p>
               <Input
                 variant="brand"
                 label="Email"
@@ -524,24 +533,24 @@ export function ProfilePageContent() {
           ) : (
             <dl className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Name</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">{user.name}</dd>
+                <dt className="text-sm font-medium text-[#152354]/55">Name</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">{user.name}</dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Email</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Email</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {userProfile?.email || user.email}
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Phone Number</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Phone Number</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {userProfile?.phone_number || 'Not set'}
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Role</dt>
-                <dd className="mt-1 text-sm font-semibold capitalize text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Role</dt>
+                <dd className="mt-1 text-sm font-semibold capitalize text-[#152354]">
                   {user.role}
                 </dd>
               </div>
@@ -625,8 +634,8 @@ export function ProfilePageContent() {
               </Button>
             </form>
           ) : (
-            <div className="flex gap-3 rounded-xl border border-[#E5E8EB] bg-[#FDF8F1] p-4 text-sm text-[#1A2B4C]/70">
-              <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#1A2B4C]/45" aria-hidden />
+            <div className="flex gap-3 rounded-xl border border-[#E5E8EB] bg-[#FDF8F1] p-4 text-sm text-[#152354]/70">
+              <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#152354]/45" aria-hidden />
               <p>
                 This account uses Google Sign-In and does not have a password to change here.
                 Continue signing in with Google on the login page.
@@ -653,8 +662,8 @@ export function ProfilePageContent() {
           )}
 
           {!biometricSupported ? (
-            <div className="flex gap-3 rounded-xl border border-[#E5E8EB] bg-[#FDF8F1] p-4 text-sm text-[#1A2B4C]/70">
-              <Fingerprint className="mt-0.5 h-5 w-5 shrink-0 text-[#1A2B4C]/45" aria-hidden />
+            <div className="flex gap-3 rounded-xl border border-[#E5E8EB] bg-[#FDF8F1] p-4 text-sm text-[#152354]/70">
+              <Fingerprint className="mt-0.5 h-5 w-5 shrink-0 text-[#152354]/45" aria-hidden />
               <p>
                 Perangkat atau browser ini belum mendukung login biometrik. Coba buka Gradion di
                 HP Anda (Face ID / sidik jari) atau laptop dengan Windows Hello / Touch ID.
@@ -662,7 +671,7 @@ export function ProfilePageContent() {
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="max-w-2xl text-sm text-[#1A2B4C]/70">
+              <p className="max-w-2xl text-sm text-[#152354]/70">
                 Aktifkan di perangkat yang sering Anda pakai. Data biometrik Anda tetap tersimpan
                 di perangkat — Gradion hanya menyimpan kunci verifikasi, bukan sidik jari atau
                 wajah Anda. Kata sandi tetap bisa dipakai kapan saja.
@@ -675,15 +684,15 @@ export function ProfilePageContent() {
 
               {biometricDevices.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-[#1A2B4C]">Perangkat terdaftar</h3>
+                  <h3 className="text-sm font-semibold text-[#152354]">Perangkat terdaftar</h3>
                   <ul className="divide-y divide-[#E5E8EB] overflow-hidden rounded-xl border border-[#E5E8EB]">
                     {biometricDevices.map((device) => (
                       <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0">
-                          <div className="text-sm font-medium text-[#1A2B4C]">
+                          <div className="text-sm font-medium text-[#152354]">
                             {device.device_label || 'Perangkat'}
                           </div>
-                          <div className="text-xs text-[#1A2B4C]/55">
+                          <div className="text-xs text-[#152354]/55">
                             Didaftarkan {new Date(device.created_at).toLocaleDateString('id-ID')}
                             {device.last_used_at
                               ? ` · terakhir dipakai ${new Date(device.last_used_at).toLocaleDateString('id-ID')}`
@@ -710,39 +719,39 @@ export function ProfilePageContent() {
         <DashboardSectionCard title={t('referralRewards')}>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
             <div>
-              <dt className="text-sm font-medium text-[#1A2B4C]/55">{t('referralCode')}</dt>
+              <dt className="text-sm font-medium text-[#152354]/55">{t('referralCode')}</dt>
               <dd className="mt-1 flex items-center gap-2">
-                <span className="font-mono text-lg font-bold text-[#00736C]">
+                <span className="font-mono text-lg font-bold text-[#0E6B62]">
                   {userProfile?.referral_code ?? '—'}
                 </span>
                 {userProfile?.referral_code && (
                   <button
                     type="button"
                     onClick={copyReferralCode}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded px-2 text-sm font-semibold text-[#00736C] hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded px-2 text-sm font-semibold text-[#0E6B62] hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden />
                     Copy
                   </button>
                 )}
               </dd>
-              <p className="mt-2 text-xs text-[#1A2B4C]/50">{t('shareReferralCode')}</p>
+              <p className="mt-2 text-xs text-[#152354]/50">{t('shareReferralCode')}</p>
               {(userProfile?.referral_signups ?? 0) > 0 && (
-                <p className="mt-1 text-xs font-medium text-[#00736C]">
+                <p className="mt-1 text-xs font-medium text-[#0E6B62]">
                   {userProfile?.referral_signups} friend
                   {userProfile?.referral_signups === 1 ? '' : 's'} registered with your code
                 </p>
               )}
             </div>
             <div>
-              <dt className="text-sm font-medium text-[#1A2B4C]/55">{t('pointsBalance')}</dt>
+              <dt className="text-sm font-medium text-[#152354]/55">{t('pointsBalance')}</dt>
               <dd className="mt-1 flex items-baseline gap-2">
                 <span className="font-montserrat text-3xl font-bold text-[#8A6100]">
                   {(userProfile?.points ?? 0).toLocaleString('id-ID')}
                 </span>
-                <span className="text-sm text-[#1A2B4C]/55">points</span>
+                <span className="text-sm text-[#152354]/55">points</span>
               </dd>
-              <p className="mt-2 text-xs text-[#1A2B4C]/50">
+              <p className="mt-2 text-xs text-[#152354]/50">
                 1 point = 1 Rupiah (≈ Rp {(userProfile?.points ?? 0).toLocaleString('id-ID')} discount
                 value). Points can be used at checkout.
               </p>
@@ -759,8 +768,8 @@ export function ProfilePageContent() {
                   'rounded-full px-3 py-1 text-sm font-semibold',
                   active
                     ? isOnTrial()
-                      ? 'bg-[#FFB900]/15 text-[#1A2B4C] border border-[#FFB900]/40'
-                      : 'bg-[#00C1B2]/10 text-[#00736C] border border-[#00C1B2]/25'
+                      ? 'bg-[#FFB900]/15 text-[#152354] border border-[#FFB900]/40'
+                      : 'bg-[#2BBFAB]/10 text-[#0E6B62] border border-[#2BBFAB]/25'
                     : 'bg-red-50 text-red-700 border border-red-200',
                 )}
               >
@@ -769,28 +778,28 @@ export function ProfilePageContent() {
             }
           >
             {subscriptionData.planConfig.description && (
-              <p className="mb-6 text-sm text-[#1A2B4C]/65">
+              <p className="mb-6 text-sm text-[#152354]/65">
                 {subscriptionData.planConfig.description}
               </p>
             )}
             <dl className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Plan</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Plan</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {getPlanDisplayName()}
                 </dd>
-                <p className="mt-1 text-xs capitalize text-[#1A2B4C]/45">
+                <p className="mt-1 text-xs capitalize text-[#152354]/45">
                   {subscriptionData.subscription.plan_type} plan
                 </p>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Price</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Price</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {isOnTrial() ? (
                     <>
                       Free trial
                       {subscriptionData.planConfig.price > 0 && (
-                        <span className="ml-2 text-xs font-normal text-[#1A2B4C]/50">
+                        <span className="ml-2 text-xs font-normal text-[#152354]/50">
                           (then {formatPrice(subscriptionData.planConfig.price)})
                         </span>
                       )}
@@ -801,19 +810,19 @@ export function ProfilePageContent() {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Subscription Period</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Subscription Period</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {getSubscriptionPeriodWeeks()}{' '}
                   {getSubscriptionPeriodWeeks() === 1 ? 'Week' : 'Weeks'}
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">AI Features</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">AI Features</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {subscriptionData.planConfig.aiAccess || isOnTrial() ? (
                     <>
                       Included
-                      <span className="ml-2 text-xs font-normal text-[#1A2B4C]/55">
+                      <span className="ml-2 text-xs font-normal text-[#152354]/55">
                         ({subscriptionData.planConfig.monthlyTokenLimit.toLocaleString('id-ID')}{' '}
                         tokens
                         {isOnTrial() ? ' for trial' : '/month'})
@@ -825,20 +834,20 @@ export function ProfilePageContent() {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Start Date</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Start Date</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {formatDate(subscriptionData.subscription.start_date)}
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">End Date</dt>
-                <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">End Date</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#152354]">
                   {formatDate(subscriptionData.subscription.end_date)}
                 </dd>
               </div>
               {daysRemaining !== null && (
                 <div>
-                  <dt className="text-sm font-medium text-[#1A2B4C]/55">Days Remaining</dt>
+                  <dt className="text-sm font-medium text-[#152354]/55">Days Remaining</dt>
                   <dd
                     className={cn(
                       'mt-1 text-sm font-semibold',
@@ -846,7 +855,7 @@ export function ProfilePageContent() {
                         ? 'text-red-600'
                         : daysRemaining <= 30
                           ? 'text-[#8A6100]'
-                          : 'text-[#00736C]',
+                          : 'text-[#0E6B62]',
                     )}
                   >
                     {daysRemaining > 0 ? `${daysRemaining} days` : 'Expired'}
@@ -854,17 +863,17 @@ export function ProfilePageContent() {
                 </div>
               )}
               <div>
-                <dt className="text-sm font-medium text-[#1A2B4C]/55">Status</dt>
-                <dd className="mt-1 text-sm font-semibold capitalize text-[#1A2B4C]">
+                <dt className="text-sm font-medium text-[#152354]/55">Status</dt>
+                <dd className="mt-1 text-sm font-semibold capitalize text-[#152354]">
                   {subscriptionData.subscription.status}
                 </dd>
               </div>
             </dl>
 
             {isOnTrial() && active && (
-              <div className="mt-6 rounded-xl border border-[#00C1B2]/25 bg-[#00C1B2]/5 p-4">
-                <h4 className="text-sm font-semibold text-[#1A2B4C]">Free trial — AI included</h4>
-                <p className="mt-2 text-sm text-[#1A2B4C]/70">
+              <div className="mt-6 rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 p-4">
+                <h4 className="text-sm font-semibold text-[#152354]">Free trial — AI included</h4>
+                <p className="mt-2 text-sm text-[#152354]/70">
                   You can use AI to generate Initial Observation reports and Weekly Home Programs
                   (ABA) during your {getSubscriptionPeriodWeeks()}-week trial on the{' '}
                   {subscriptionData.planConfig.name || subscriptionData.subscription.plan_type} plan
@@ -878,8 +887,8 @@ export function ProfilePageContent() {
 
             {!active && (
               <div className="mt-6 rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 p-4">
-                <h4 className="text-sm font-semibold text-[#1A2B4C]">Subscription Expired</h4>
-                <p className="mt-2 text-sm text-[#1A2B4C]/70">
+                <h4 className="text-sm font-semibold text-[#152354]">Subscription Expired</h4>
+                <p className="mt-2 text-sm text-[#152354]/70">
                   Your subscription has expired. You can still view your data, but you cannot create
                   or edit logs, children, or goals. Please contact an administrator to renew your
                   subscription.
@@ -911,33 +920,33 @@ export function ProfilePageContent() {
                   <>
                     <dl className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                       <div>
-                        <dt className="text-sm font-medium text-[#1A2B4C]/55">Monthly Limit</dt>
-                        <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                        <dt className="text-sm font-medium text-[#152354]/55">Monthly Limit</dt>
+                        <dd className="mt-1 text-sm font-semibold text-[#152354]">
                           {tokenLimit.toLocaleString('id-ID')} tokens
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-sm font-medium text-[#1A2B4C]/55">Current Usage</dt>
-                        <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                        <dt className="text-sm font-medium text-[#152354]/55">Current Usage</dt>
+                        <dd className="mt-1 text-sm font-semibold text-[#152354]">
                           {tokenUsed.toLocaleString('id-ID')} tokens
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-sm font-medium text-[#1A2B4C]/55">Tokens Remaining</dt>
-                        <dd className="mt-1 text-sm font-semibold text-[#00736C]">
+                        <dt className="text-sm font-medium text-[#152354]/55">Tokens Remaining</dt>
+                        <dd className="mt-1 text-sm font-semibold text-[#0E6B62]">
                           {tokenRemaining.toLocaleString('id-ID')} tokens
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-sm font-medium text-[#1A2B4C]/55">Renewal Date</dt>
-                        <dd className="mt-1 text-sm font-semibold text-[#1A2B4C]">
+                        <dt className="text-sm font-medium text-[#152354]/55">Renewal Date</dt>
+                        <dd className="mt-1 text-sm font-semibold text-[#152354]">
                           {formatDate(subscriptionData.aiWallet.renewal_date)}
                         </dd>
                       </div>
                     </dl>
                     <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#E5E8EB]">
                       <div
-                        className="h-full rounded-full bg-[#00C1B2] transition-all"
+                        className="h-full rounded-full bg-[#2BBFAB] transition-all"
                         style={{
                           width: `${Math.min(
                             tokenLimit > 0 ? (tokenUsed / tokenLimit) * 100 : 0,
@@ -969,10 +978,10 @@ export function ProfilePageContent() {
 
                   const headerBg =
                     planType === 'premium'
-                      ? 'bg-[#1A2B4C]'
+                      ? 'bg-[#152354]'
                       : planType === 'pro'
-                        ? 'bg-[#00736C]'
-                        : 'bg-[#1A2B4C]/80';
+                        ? 'bg-[#0E6B62]'
+                        : 'bg-[#152354]/80';
 
                   return (
                     <div
@@ -980,7 +989,7 @@ export function ProfilePageContent() {
                       className={cn(
                         'overflow-hidden rounded-2xl border-2',
                         isCurrent
-                          ? 'border-[#00C1B2] bg-[#00C1B2]/5 shadow-md shadow-[#00C1B2]/10'
+                          ? 'border-[#2BBFAB] bg-[#2BBFAB]/5 shadow-md shadow-[#2BBFAB]/10'
                           : 'border-[#E5E8EB] bg-white',
                       )}
                     >
@@ -1008,35 +1017,35 @@ export function ProfilePageContent() {
                       <div className="px-4 py-4">
                         <div className="space-y-3">
                           <div>
-                            <div className="text-sm font-medium text-[#1A2B4C]/70">
+                            <div className="text-sm font-medium text-[#152354]/70">
                               Subscription Period
                             </div>
-                            <div className="font-montserrat text-lg font-bold text-[#1A2B4C]">
+                            <div className="font-montserrat text-lg font-bold text-[#152354]">
                               {plan.weeks} {plan.weeks === 1 ? 'Week' : 'Weeks'}
                             </div>
                           </div>
 
                           <div className="border-t border-[#E5E8EB] pt-3">
-                            <div className="mb-2 text-sm font-medium text-[#1A2B4C]/70">Features</div>
-                            <ul className="space-y-2 text-sm text-[#1A2B4C]/70">
+                            <div className="mb-2 text-sm font-medium text-[#152354]/70">Features</div>
+                            <ul className="space-y-2 text-sm text-[#152354]/70">
                               <li className="flex items-start gap-2">
-                                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#00C1B2]" aria-hidden />
+                                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2BBFAB]" aria-hidden />
                                 <span>Full access to create and edit logs</span>
                               </li>
                               <li className="flex items-start gap-2">
-                                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#00C1B2]" aria-hidden />
+                                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2BBFAB]" aria-hidden />
                                 <span>Manage children and goals</span>
                               </li>
                               <li className="flex items-start gap-2">
                                 {plan.aiAccess ? (
                                   <>
-                                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#00C1B2]" aria-hidden />
+                                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2BBFAB]" aria-hidden />
                                     <span>
                                       AI Features ({plan.monthlyTokenLimit.toLocaleString()} tokens/month)
                                     </span>
                                   </>
                                 ) : (
-                                  <span className="text-[#1A2B4C]/45">No AI Features</span>
+                                  <span className="text-[#152354]/45">No AI Features</span>
                                 )}
                               </li>
                             </ul>
@@ -1069,11 +1078,11 @@ export function ProfilePageContent() {
                 })}
             </div>
 
-            <div className="mt-6 flex gap-3 rounded-xl border border-[#00C1B2]/20 bg-[#00C1B2]/5 p-4">
-              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#00C1B2]" aria-hidden />
+            <div className="mt-6 flex gap-3 rounded-xl border border-[#2BBFAB]/20 bg-[#2BBFAB]/5 p-4">
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#2BBFAB]" aria-hidden />
               <div>
-                <h4 className="text-sm font-semibold text-[#1A2B4C]">How to Subscribe</h4>
-                <p className="mt-2 text-sm text-[#1A2B4C]/70">
+                <h4 className="text-sm font-semibold text-[#152354]">How to Subscribe</h4>
+                <p className="mt-2 text-sm text-[#152354]/70">
                   Click &quot;Request Upgrade&quot; or &quot;Request Plan&quot; to submit your subscription
                   request. An administrator will review and activate your subscription. For immediate
                   activation, please contact support directly.
@@ -1082,6 +1091,47 @@ export function ProfilePageContent() {
             </div>
           </DashboardSectionCard>
         )}
+        {/* Settings list — design C9. Logout lives here on mobile (no menu bar for parents). */}
+        <section className="rounded-[20px] border border-g-line bg-white px-4 py-2 sm:px-6">
+          <div className="flex min-h-[56px] items-center justify-between gap-3 border-b border-g-line">
+            <span className="flex items-center gap-3 font-bold text-g-navy">
+              <Globe className="h-5 w-5" aria-hidden />
+              {language === 'id' ? 'Bahasa' : 'Language'}
+            </span>
+            <LanguageSwitcher />
+          </div>
+          <Link
+            href="/dashboard?tour=1"
+            className="flex min-h-[56px] items-center justify-between gap-3 border-b border-g-line font-bold text-g-navy"
+          >
+            <span className="flex items-center gap-3">
+              <Compass className="h-5 w-5" aria-hidden />
+              {language === 'id' ? 'Lihat tur aplikasi lagi' : 'Replay the app tour'}
+            </span>
+            <ChevronRight className="h-5 w-5 text-g-mut" aria-hidden />
+          </Link>
+          <Link
+            href="/cms/privacy"
+            className="flex min-h-[56px] items-center justify-between gap-3 border-b border-g-line font-bold text-g-navy"
+          >
+            <span className="flex items-center gap-3">
+              <Shield className="h-5 w-5" aria-hidden />
+              {language === 'id' ? 'Privasi & syarat' : 'Privacy & terms'}
+            </span>
+            <ChevronRight className="h-5 w-5 text-g-mut" aria-hidden />
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              router.push('/');
+            }}
+            className="flex min-h-[56px] w-full items-center gap-3 font-bold text-g-danger"
+          >
+            <LogOut className="h-5 w-5" aria-hidden />
+            {language === 'id' ? 'Keluar' : 'Log out'}
+          </button>
+        </section>
       </div>
     </DashboardLayout>
   );

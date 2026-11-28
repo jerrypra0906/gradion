@@ -238,8 +238,13 @@ let moduleKey = null;
   await auditPage(p, 'add child step 1 (390)');
   await p.fill('input[type="text"]', 'Regression Probe');
   await p.click('button[type="submit"]');
+  await p.waitForTimeout(1200);
+  await auditPage(p, 'add child step 2 habits (390)');
+  await p.click('button[type="submit"]');
   await p.waitForTimeout(1800);
-  await auditPage(p, 'observation step 2 (390)');
+  await auditPage(p, 'assessment one-per-screen (390)');
+  const wizardBody = await p.locator('body').innerText();
+  check('assessment opens one question per screen', /Belum yakin/.test(wizardBody) && /Lanjutkan/.test(wizardBody));
 
   await visit(p, '/dashboard/modules', 2500);
   await auditPage(p, 'modules (390)');
@@ -373,7 +378,12 @@ section('Parent functional flows');
   if (await over.count()) { await over.click(); await p.waitForTimeout(500); }
   await p.fill('input[type="text"]', 'Regression Probe');
   await p.click('button[type="submit"]');
+  await p.waitForTimeout(1200);
+  await p.click('button[type="submit"]');
   await p.waitForTimeout(1600);
+  // The full checklist is one tap away from the one-per-screen wizard.
+  await p.locator('button:has-text("Tampilkan semua butir")').first().click();
+  await p.waitForTimeout(800);
   await p.click('button[type="submit"]');
   await p.waitForTimeout(1600);
   const obs = await p.locator('body').innerText();

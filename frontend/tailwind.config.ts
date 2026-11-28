@@ -86,6 +86,27 @@ const config: Config = {
 
         },
 
+        /** Parent-app design tokens (Gradion UX revamp, Nov 2026). */
+        g: {
+          navy: '#152354',
+          'navy-soft': '#C9D2EA',
+          ink: '#152354',
+          body: '#3F4A63',
+          mut: '#5B6478',
+          line: '#E3E8F0',
+          bg: '#F6F8FB',
+          teal: '#2BBFAB',
+          'teal-ink': '#0E6B62',
+          'teal-bg': '#E8FAF8',
+          amber: '#F5A623',
+          'amber-hover': '#E3961A',
+          'amber-bg': '#FFF6E6',
+          'amber-ink': '#8A5A00',
+          danger: '#8A3B00',
+          gray: '#EEF1F6',
+          'gray-ink': '#4F5B7A',
+        },
+
         cream: {
 
           50: stitchColors.cream,
@@ -98,7 +119,9 @@ const config: Config = {
 
       fontFamily: {
 
-        montserrat: ['var(--font-montserrat)', 'system-ui', 'sans-serif'],
+        montserrat: ['var(--font-display)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
 
       },
 

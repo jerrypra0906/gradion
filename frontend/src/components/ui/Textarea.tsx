@@ -8,16 +8,15 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ label, error, variant = 'default', className, ...props }, ref) => {
-    const isBrand = variant === 'brand';
+  ({ label, error, variant: _variant = 'default', className, ...props }, ref) => {
 
     return (
       <div className="w-full">
         {label && (
           <label
             className={cn(
-              'block text-sm font-medium mb-1.5',
-              isBrand ? 'text-[#1A2B4C]' : 'text-gray-700',
+              'mb-1.5 block text-sm font-bold',
+              'text-g-navy',
             )}
           >
             {label}
@@ -26,17 +25,15 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         <textarea
           ref={ref}
           className={cn(
-            'w-full min-h-[96px] rounded-lg border px-4 py-2.5 text-gray-900 focus:outline-none focus:ring-2',
-            isBrand
-              ? 'border-[#E5E8EB] focus:border-[#00C1B2] focus:ring-[#00C1B2]/30 placeholder:text-[#1A2B4C]/35'
-              : 'border-gray-300 focus:border-transparent focus:ring-blue-500',
-            error && 'border-red-500 focus:ring-red-500',
+            'w-full min-h-[96px] rounded-[14px] border-2 bg-white px-4 py-3 text-base focus:outline-none focus:ring-2',
+            'border-g-line focus:border-g-teal focus:ring-g-teal/30 placeholder:text-g-mut',
+            error && 'border-g-danger focus:ring-g-danger/30',
             className,
           )}
-          style={{ WebkitTextFillColor: '#111827', color: '#111827' }}
+          style={{ WebkitTextFillColor: '#152354', color: '#152354' }}
           {...props}
         />
-        {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-1 text-sm font-bold text-g-danger">{error}</p>}
       </div>
     );
   }

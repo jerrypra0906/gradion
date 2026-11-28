@@ -83,14 +83,26 @@ export function LoginPageContent() {
       subtitle={
         <>
           Belum punya akun?{' '}
-          <Link href="/register" className="font-semibold text-gradion-teal-strong-strong hover:text-gradion-teal-strong-strong-hover">
+          <Link href="/register" className="font-bold text-g-teal-ink underline underline-offset-2 hover:text-g-navy">
             Daftar gratis
           </Link>
         </>
       }
     >
-      <form className="space-y-5" onSubmit={handleSubmit}>
+      <form className="space-y-4" onSubmit={handleSubmit}>
         {error && <AuthAlert variant="error">{error}</AuthAlert>}
+
+        {/* Design A1: Google first — most parents sign in with it. */}
+        <GoogleAuthButton onAuthenticated={() => router.push('/dashboard')} />
+
+        <div className="relative py-1">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-g-line" />
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="bg-[#FBF7F2] px-3 text-g-mut lg:bg-white">atau dengan email</span>
+          </div>
+        </div>
 
         <Input
           variant="brand"
@@ -114,25 +126,16 @@ export function LoginPageContent() {
           <div className="flex justify-end">
             <Link
               href="/forgot-password"
-              className="text-sm font-medium text-gradion-teal-strong-strong hover:text-gradion-teal-strong-strong-hover"
+              className="text-sm font-bold text-g-teal-ink underline underline-offset-2 hover:text-g-navy"
             >
               Lupa kata sandi?
             </Link>
           </div>
         </div>
 
-        <Button type="submit" variant="brand" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Sedang masuk...' : 'Masuk'}
         </Button>
-
-        <div className="relative py-1">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-gradion-grey" />
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="bg-white px-3 text-gradion-navy/50">atau lanjutkan dengan</span>
-          </div>
-        </div>
 
         {biometricReady && (
           <Button
@@ -142,16 +145,14 @@ export function LoginPageContent() {
             onClick={handleBiometricLogin}
             disabled={biometricLoading || loading}
           >
-            <Fingerprint className="h-5 w-5 text-gradion-teal-strong" aria-hidden />
-            {biometricLoading ? 'Memindai…' : 'Masuk dengan biometrik'}
+            <Fingerprint className="h-5 w-5" aria-hidden />
+            {biometricLoading ? 'Memindai…' : 'Masuk dengan sidik jari / wajah'}
           </Button>
         )}
 
-        <GoogleAuthButton onAuthenticated={() => router.push('/dashboard')} />
-
-        <p className="text-center text-sm text-gradion-navy/55">
+        <p className="pt-2 text-center text-sm text-g-mut">
           Belum menerima email verifikasi?{' '}
-          <Link href="/verify-email" className="font-medium text-gradion-teal-strong-strong hover:text-gradion-teal-strong-strong-hover">
+          <Link href="/verify-email" className="font-bold text-g-teal-ink underline underline-offset-2 hover:text-g-navy">
             Kirim ulang
           </Link>
         </p>

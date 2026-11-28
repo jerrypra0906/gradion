@@ -66,12 +66,12 @@ export default function NewAdminUserPage() {
         <div className="mb-8">
           <Link
             href="/dashboard/admin/users"
-            className="text-sm font-semibold text-[#00736C] hover:text-[#005E58] transition-colors"
+            className="text-sm font-semibold text-[#0E6B62] hover:text-[#005E58] transition-colors"
           >
             ← Back to Users
           </Link>
-          <h1 className="mt-4 text-3xl font-bold text-[#1A2B4C]">{t('createUser')}</h1>
-          <p className="mt-2 text-[#1A2B4C]/65">Add a new account for a parent, therapist, consultant, or admin.</p>
+          <h1 className="mt-4 text-3xl font-bold text-[#152354]">{t('createUser')}</h1>
+          <p className="mt-2 text-[#152354]/65">Add a new account for a parent, therapist, consultant, or admin.</p>
         </div>
 
         <form
@@ -111,13 +111,13 @@ export default function NewAdminUserPage() {
               variant="brand"
             />
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-[#1A2B4C]">{t('userRole')}</label>
+              <label className="mb-1.5 block text-sm font-medium text-[#152354]">{t('userRole')}</label>
               <select
                 value={formData.role}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, role: e.target.value as UserRole }))
                 }
-                className="w-full rounded-lg border border-[#E5E8EB] px-4 py-2.5 text-[#1A2B4C] focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+                className="w-full rounded-lg border border-[#E5E8EB] px-4 py-2.5 text-[#152354] focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
               >
                 <option value="parent">Parent</option>
                 <option value="therapist">Therapist</option>
@@ -125,14 +125,14 @@ export default function NewAdminUserPage() {
                 <option value="admin">Admin</option>
               </select>
             </div>
-            <label className="flex items-center gap-2 text-sm text-[#1A2B4C]/80">
+            <label className="flex items-center gap-2 text-sm text-[#152354]/80">
               <input
                 type="checkbox"
                 checked={formData.is_email_verified}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, is_email_verified: e.target.checked }))
                 }
-                className="rounded border-[#E5E8EB] text-[#00C1B2] focus:ring-[#00C1B2]/30"
+                className="rounded border-[#E5E8EB] text-[#2BBFAB] focus:ring-[#2BBFAB]/30"
               />
               {t('emailVerified')}
             </label>

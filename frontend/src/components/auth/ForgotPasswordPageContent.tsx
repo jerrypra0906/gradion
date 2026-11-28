@@ -38,6 +38,11 @@ export function ForgotPasswordPageContent() {
   return (
     <AuthPageLayout
       active="login"
+      mobileHero={false}
+      backHref="/login"
+      sideTitle="Tenang,"
+      sideHighlight="kita atur ulang"
+      sideDescription="Tautan reset dikirim ke email Anda dan berlaku 1 jam."
       title="Lupa kata sandi?"
       subtitle={
         <>
@@ -73,7 +78,7 @@ export function ForgotPasswordPageContent() {
 
         <p className="text-center text-sm text-gradion-navy/55">
           Ingat kata sandi Anda?{' '}
-          <Link href="/login" className="font-medium text-gradion-teal-strong-strong hover:text-gradion-teal-strong-strong-hover">
+          <Link href="/login" className="font-medium text-g-teal-ink hover:text-g-navy">
             Kembali ke masuk
           </Link>
         </p>

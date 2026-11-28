@@ -15,9 +15,9 @@ export function TestimonialsSection({ cmsContent, loading }: TestimonialsSection
   const content = parseLandingSection('success-stories', cmsContent, language);
 
   return (
-    <section className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="text-3xl md:text-4xl font-bold text-[#1A2B4C] mb-16 text-center">
+    <section className="bg-[#FBF7F2] py-12 md:py-20">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+        <h2 className="mb-8 font-display text-[26px] font-extrabold leading-tight text-g-navy md:text-4xl">
           {content.title}
         </h2>
 
@@ -25,7 +25,7 @@ export function TestimonialsSection({ cmsContent, loading }: TestimonialsSection
           <div className="h-64 bg-gray-100 animate-pulse rounded-xl max-w-4xl mx-auto" />
         ) : (
           <div
-            className={`grid gap-8 ${
+            className={`grid gap-3 md:gap-5 ${
               content.testimonials.length === 1
                 ? 'max-w-xl mx-auto'
                 : content.testimonials.length === 2
@@ -36,13 +36,13 @@ export function TestimonialsSection({ cmsContent, loading }: TestimonialsSection
             {content.testimonials.map((testimonial, index) => (
               <div
                 key={`${testimonial.author}-${index}`}
-                className="bg-slate-50 rounded-2xl p-8 border border-gray-100"
+                className="rounded-[20px] border border-g-line bg-white p-5 md:p-7"
               >
-                <Quote className="w-8 h-8 text-teal-400 mb-4" />
-                <p className="text-gray-700 italic mb-6 leading-relaxed">
+                <Quote className="mb-3 h-7 w-7 text-g-teal" aria-hidden />
+                <p className="mb-4 text-[15px] leading-relaxed text-g-body">
                   &ldquo;{testimonial.quote}&rdquo;
                 </p>
-                <p className="text-sm font-medium text-navy-900">— {testimonial.author}</p>
+                <p className="text-sm font-bold text-g-navy">— {testimonial.author}</p>
               </div>
             ))}
           </div>

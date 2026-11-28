@@ -473,14 +473,14 @@ export function ProgramVideoCapture({
     <>
       <div className="rounded-2xl border border-[#E5E8EB] bg-white p-4 shadow-sm">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-[#00C1B2]/10 p-2">
+          <div className="rounded-xl bg-[#2BBFAB]/10 p-2">
             <Video className="h-5 w-5 text-[#00A896]" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-[#1A2B4C]">
+            <div className="text-sm font-semibold text-[#152354]">
               {isId ? 'Video latihan (opsional)' : 'Practice video (optional)'}
             </div>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#1A2B4C]/60">
+            <p className="mt-0.5 text-xs leading-relaxed text-[#152354]/60">
               {isId
                 ? `Rekam atau unggah latihan "${programName}". Tim klinis akan menilai dan memberi umpan balik di Catatan Aktivitas.`
                 : `Record or upload your "${programName}" practice. The clinical team will review it and send feedback in Activity Logs.`}
@@ -496,7 +496,7 @@ export function ProgramVideoCapture({
 
         {uploadingHere ? (
           <div className="mt-3">
-            <div className="mb-1 flex items-center justify-between text-xs font-medium text-[#1A2B4C]/70">
+            <div className="mb-1 flex items-center justify-between text-xs font-medium text-[#152354]/70">
               <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 {isId ? 'Mengunggah video…' : 'Uploading video…'}
@@ -505,11 +505,11 @@ export function ProgramVideoCapture({
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#E5E8EB]">
               <div
-                className="h-full rounded-full bg-[#00C1B2] transition-all"
+                className="h-full rounded-full bg-[#2BBFAB] transition-all"
                 style={{ width: `${upload?.progress ?? 0}%` }}
               />
             </div>
-            <p className="mt-1.5 text-[11px] text-[#1A2B4C]/50">
+            <p className="mt-1.5 text-[11px] text-[#152354]/50">
               {isId ? 'Jangan tutup halaman ini sampai selesai.' : "Keep this page open until it's done."}
             </p>
           </div>
@@ -520,7 +520,7 @@ export function ProgramVideoCapture({
           </p>
         ) : current && current.status !== 'awaiting_upload' ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#00736C]">
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0E6B62]">
               <CheckCircle2 className="h-4 w-4" aria-hidden />
               {isId ? 'Video tersimpan' : 'Video saved'}
               {current.duration_seconds ? ` · ${clock(current.duration_seconds)}` : ''}
@@ -533,7 +533,7 @@ export function ProgramVideoCapture({
                 <button
                   type="button"
                   onClick={() => void removeVideo(current)}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#1A2B4C]/60 hover:text-red-600"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#152354]/60 hover:text-red-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   {isId ? 'Hapus' : 'Remove'}
@@ -565,7 +565,7 @@ export function ProgramVideoCapture({
                 {isId ? 'Unggah video' : 'Upload a video'}
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#1A2B4C]/55">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#152354]/55">
               <span>
                 {isId
                   ? 'Tips: berdirikan HP menghadap Anda dan anak — kamera depan merekam, layar tetap bisa dipakai mencatat trial.'
@@ -574,7 +574,7 @@ export function ProgramVideoCapture({
               <button
                 type="button"
                 onClick={() => setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))}
-                className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-[#00736C] underline underline-offset-2"
+                className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-[#0E6B62] underline underline-offset-2"
               >
                 <RefreshCcw className="h-3 w-3" aria-hidden />
                 {facingMode === 'user'
@@ -607,7 +607,7 @@ export function ProgramVideoCapture({
       {recorder !== 'idle' && (
         <div
           className={cn(
-            'fixed right-3 z-50 overflow-hidden border border-white/20 bg-[#1A2B4C] shadow-2xl',
+            'fixed right-3 z-50 overflow-hidden border border-white/20 bg-[#152354] shadow-2xl',
             'bottom-[104px] sm:bottom-[96px]',
             minimized ? 'rounded-full' : 'w-40 rounded-2xl sm:w-56',
           )}
@@ -653,10 +653,10 @@ export function ProgramVideoCapture({
       )}
 
       {consentOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1A2B4C]/50 px-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#152354]/50 px-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
+              <h3 className="font-montserrat text-lg font-bold text-[#152354]">
                 {isId ? 'Persetujuan video latihan' : 'Practice video consent'}
               </h3>
               <button
@@ -665,13 +665,13 @@ export function ProgramVideoCapture({
                   setConsentOpen(false);
                   setPendingAction(null);
                 }}
-                className="rounded-lg p-1 text-[#1A2B4C]/50 hover:bg-[#E5E8EB]"
+                className="rounded-lg p-1 text-[#152354]/50 hover:bg-[#E5E8EB]"
                 aria-label={isId ? 'Tutup' : 'Close'}
               >
                 <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
-            <div className="mt-3 space-y-2 text-sm leading-relaxed text-[#1A2B4C]/80">
+            <div className="mt-3 space-y-2 text-sm leading-relaxed text-[#152354]/80">
               {isId ? (
                 <>
                   <p>Video latihan bersifat opsional. Dengan merekam atau mengunggah video, Anda menyetujui bahwa:</p>

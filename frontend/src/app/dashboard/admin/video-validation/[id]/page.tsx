@@ -32,7 +32,7 @@ const MATCH_VERDICTS: { value: TrialMatchVerdict; label: string }[] = [
 ];
 
 const inputCls =
-  'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30';
+  'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30';
 
 function toList(text: string): string[] {
   return text
@@ -119,7 +119,7 @@ export default function AdminVideoReviewPage() {
         type="button"
         onClick={() => seek(seconds)}
         disabled={!detail?.playback_url}
-        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#00C1B2]/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-[#00736C] hover:bg-[#00C1B2]/20 disabled:opacity-40"
+        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#2BBFAB]/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-[#0E6B62] hover:bg-[#2BBFAB]/20 disabled:opacity-40"
         title="Jump to this moment"
       >
         <Play className="h-3 w-3" aria-hidden />
@@ -614,7 +614,7 @@ export default function AdminVideoReviewPage() {
               </div>
             </div>
 
-            <div className="rounded-lg border-2 border-[#00C1B2]/40 bg-[#00C1B2]/5 p-4 shadow">
+            <div className="rounded-lg border-2 border-[#2BBFAB]/40 bg-[#2BBFAB]/5 p-4 shadow">
               <h2 className="text-sm font-semibold text-gray-900">Shown to the parent</h2>
               <p className="text-xs text-gray-600">
                 Appears in the family&apos;s Activity Logs under this program once approved.

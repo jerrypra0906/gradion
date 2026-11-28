@@ -102,7 +102,7 @@ function humanYmd(ymd: string | null, language: string): string {
 function quotaBarColor(percentage: number) {
   if (percentage >= 100) return 'bg-red-500';
   if (percentage >= 80) return 'bg-[#FFB900]';
-  return 'bg-[#00C1B2]';
+  return 'bg-[#2BBFAB]';
 }
 
 export function ChildDetailPageContent() {
@@ -763,29 +763,29 @@ export function ChildDetailPageContent() {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          h1: (props) => <h2 className="text-xl font-bold text-[#1A2B4C]" {...props} />,
-          h2: (props) => <h3 className="text-lg font-bold text-[#1A2B4C]" {...props} />,
-          h3: (props) => <h4 className="text-base font-bold text-[#1A2B4C]" {...props} />,
-          p: (props) => <p className="text-sm leading-6 text-[#1A2B4C]/80" {...props} />,
+          h1: (props) => <h2 className="text-xl font-bold text-[#152354]" {...props} />,
+          h2: (props) => <h3 className="text-lg font-bold text-[#152354]" {...props} />,
+          h3: (props) => <h4 className="text-base font-bold text-[#152354]" {...props} />,
+          p: (props) => <p className="text-sm leading-6 text-[#152354]/80" {...props} />,
           blockquote: (props) => (
             <blockquote
-              className="rounded-xl border-l-4 border-[#00C1B2]/40 bg-[#00C1B2]/5 px-4 py-3 text-sm text-[#1A2B4C]/80"
+              className="rounded-xl border-l-4 border-[#2BBFAB]/40 bg-[#2BBFAB]/5 px-4 py-3 text-sm text-[#152354]/80"
               {...props}
             />
           ),
           hr: () => <div className="my-4 h-px w-full bg-[#E5E8EB]" />,
-          strong: (props) => <strong className="font-semibold text-[#1A2B4C]" {...props} />,
+          strong: (props) => <strong className="font-semibold text-[#152354]" {...props} />,
           table: (props) => (
             <div className="overflow-x-auto rounded-xl border border-[#E5E8EB]">
               <table className="w-full text-sm" {...props} />
             </div>
           ),
           th: (props) => (
-            <th className="bg-[#FDF8F1] p-2 text-left text-xs font-semibold text-[#1A2B4C]/70" {...props} />
+            <th className="bg-[#FDF8F1] p-2 text-left text-xs font-semibold text-[#152354]/70" {...props} />
           ),
-          td: (props) => <td className="border-t border-[#E5E8EB] p-2 align-top text-sm text-[#1A2B4C]/80" {...props} />,
-          ul: (props) => <ul className="list-disc pl-5 text-sm text-[#1A2B4C]/80" {...props} />,
-          ol: (props) => <ol className="list-decimal pl-5 text-sm text-[#1A2B4C]/80" {...props} />,
+          td: (props) => <td className="border-t border-[#E5E8EB] p-2 align-top text-sm text-[#152354]/80" {...props} />,
+          ul: (props) => <ul className="list-disc pl-5 text-sm text-[#152354]/80" {...props} />,
+          ol: (props) => <ol className="list-decimal pl-5 text-sm text-[#152354]/80" {...props} />,
           li: (props) => <li className="my-1" {...props} />,
         }}
       >
@@ -828,8 +828,8 @@ export function ChildDetailPageContent() {
       const described = has ? describePercent(value, language === 'id' ? 'id' : 'en') : null;
       return (
         <div className="flex items-baseline justify-between gap-4 py-1.5">
-          <div className="text-sm text-[#1A2B4C]/80">{label}</div>
-          <div className="shrink-0 text-right text-sm font-semibold text-[#1A2B4C]">
+          <div className="text-sm text-[#152354]/80">{label}</div>
+          <div className="shrink-0 text-right text-sm font-semibold text-[#152354]">
             {described ?? (language === 'id' ? 'Belum diisi' : 'Not answered')}
           </div>
         </div>
@@ -845,7 +845,7 @@ export function ChildDetailPageContent() {
           : describeSeverity(value, lang)
         : null;
       return (
-        <div className="text-sm font-medium text-[#1A2B4C]">
+        <div className="text-sm font-medium text-[#152354]">
           {described ?? (language === 'id' ? 'Belum diisi' : 'Not answered')}
         </div>
       );
@@ -856,8 +856,8 @@ export function ChildDetailPageContent() {
         <div className="overflow-hidden rounded-2xl border border-[#E5E8EB] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E8EB] bg-[#FDF8F1]/50 px-4 py-3">
             <div>
-              <h3 className="text-sm font-bold text-[#1A2B4C]">{t('checklistBehaviorObs1')}</h3>
-              <p className="text-xs text-[#1A2B4C]/60">{t('checklistFsHint')}</p>
+              <h3 className="text-sm font-bold text-[#152354]">{t('checklistBehaviorObs1')}</h3>
+              <p className="text-xs text-[#152354]/60">{t('checklistFsHint')}</p>
             </div>
             {canEditBehaviors && !editingBehaviors && (
               <Button size="sm" variant="outline" onClick={startEditBehaviors}>
@@ -867,7 +867,7 @@ export function ChildDetailPageContent() {
           </div>
 
           {behaviorSaved && !editingBehaviors && (
-            <div className="mx-4 mt-3 rounded-xl border border-[#00C1B2]/25 bg-[#00C1B2]/10 px-3 py-2 text-sm text-[#1A2B4C]">
+            <div className="mx-4 mt-3 rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-3 py-2 text-sm text-[#152354]">
               {language === 'id' ? 'Nilai perilaku berhasil disimpan.' : 'Behavior values saved.'}
             </div>
           )}
@@ -883,8 +883,8 @@ export function ChildDetailPageContent() {
                 {BEHAVIOR_EDIT_ROWS.map((row) => {
                   const entry = behaviorDraft[row.key] || { f: 0, s: 0 };
                   return (
-                    <div key={row.key} className="rounded-xl border border-[#00C1B2]/25 bg-[#00C1B2]/5 p-3">
-                      <div className="mb-2 text-sm font-medium text-[#1A2B4C]">{row.label}</div>
+                    <div key={row.key} className="rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 p-3">
+                      <div className="mb-2 text-sm font-medium text-[#152354]">{row.label}</div>
                       {row.hasLabel && (
                         <input
                           type="text"
@@ -896,7 +896,7 @@ export function ChildDetailPageContent() {
                               [row.key]: { ...entry, label: e.target.value || null },
                             }))
                           }
-                          className="mb-2 w-full rounded-lg border border-[#E5E8EB] bg-white px-3 py-1.5 text-sm text-[#1A2B4C] placeholder:text-[#1A2B4C]/35 focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+                          className="mb-2 w-full rounded-lg border border-[#E5E8EB] bg-white px-3 py-1.5 text-sm text-[#152354] placeholder:text-[#152354]/35 focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
                         />
                       )}
                       {/*
@@ -906,7 +906,7 @@ export function ChildDetailPageContent() {
                       */}
                       <div className="space-y-3">
                         <div>
-                          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#1A2B4C]/55">
+                          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#152354]/55">
                             {language === 'id' ? 'Seberapa sering?' : 'How often?'}
                           </div>
                           <div className="space-y-1.5">
@@ -929,10 +929,10 @@ export function ChildDetailPageContent() {
                                   }
                                   className={cn(
                                     'flex min-h-[44px] w-full items-center rounded-lg border px-3 py-2 text-left text-sm transition',
-                                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/50',
+                                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/50',
                                     selected
-                                      ? 'border-[#00C1B2] bg-[#00C1B2]/10 font-semibold text-[#00736C]'
-                                      : 'border-[#E5E8EB] bg-white text-[#1A2B4C] hover:border-[#00C1B2]/40',
+                                      ? 'border-[#2BBFAB] bg-[#2BBFAB]/10 font-semibold text-[#0E6B62]'
+                                      : 'border-[#E5E8EB] bg-white text-[#152354] hover:border-[#2BBFAB]/40',
                                   )}
                                 >
                                   {labelForChoice(choice, language === 'id' ? 'id' : 'en')}
@@ -943,7 +943,7 @@ export function ChildDetailPageContent() {
                         </div>
                         {entry.f > 0 && (
                           <div>
-                            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#1A2B4C]/55">
+                            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#152354]/55">
                               {language === 'id' ? 'Seberapa berat?' : 'How hard is it?'}
                             </div>
                             <div className="space-y-1.5">
@@ -962,10 +962,10 @@ export function ChildDetailPageContent() {
                                     }
                                     className={cn(
                                       'flex min-h-[44px] w-full items-center rounded-lg border px-3 py-2 text-left text-sm transition',
-                                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/50',
+                                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/50',
                                       selected
-                                        ? 'border-[#00C1B2] bg-[#00C1B2]/10 font-semibold text-[#00736C]'
-                                        : 'border-[#E5E8EB] bg-white text-[#1A2B4C] hover:border-[#00C1B2]/40',
+                                        ? 'border-[#2BBFAB] bg-[#2BBFAB]/10 font-semibold text-[#0E6B62]'
+                                        : 'border-[#E5E8EB] bg-white text-[#152354] hover:border-[#2BBFAB]/40',
                                     )}
                                   >
                                     {labelForChoice(choice, language === 'id' ? 'id' : 'en')}
@@ -1007,14 +1007,14 @@ export function ChildDetailPageContent() {
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
               {rows.map((r) => (
                 <div key={r.label} className="rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 p-3">
-                  <div className="mb-2 text-sm font-medium text-[#1A2B4C]">{r.label}</div>
+                  <div className="mb-2 text-sm font-medium text-[#152354]">{r.label}</div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <div className="mb-1 text-xs text-[#1A2B4C]/60">{t('checklistFrequencyCol')}</div>
+                      <div className="mb-1 text-xs text-[#152354]/60">{t('checklistFrequencyCol')}</div>
                       {fsCell(r.f, 'f')}
                     </div>
                     <div>
-                      <div className="mb-1 text-xs text-[#1A2B4C]/60">{t('checklistSeverityCol')}</div>
+                      <div className="mb-1 text-xs text-[#152354]/60">{t('checklistSeverityCol')}</div>
                       {fsCell(r.s, 's')}
                     </div>
                   </div>
@@ -1026,17 +1026,17 @@ export function ChildDetailPageContent() {
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 p-4">
-            <div className="mb-2 text-sm font-bold text-[#1A2B4C]">{t('checklistAttentionTitle')}</div>
-            <div className="text-sm text-[#1A2B4C]/80">
+            <div className="mb-2 text-sm font-bold text-[#152354]">{t('checklistAttentionTitle')}</div>
+            <div className="text-sm text-[#152354]/80">
               {t('checklistAttentionSpanAvg')}:{' '}
-              <span className="font-semibold text-[#1A2B4C]">
+              <span className="font-semibold text-[#152354]">
                 {obs1.attention_span_minutes ?? '—'} {language === 'id' ? 'menit' : 'min'}
               </span>
             </div>
           </div>
 
           <div className="rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 p-4">
-            <div className="mb-2 text-sm font-bold text-[#1A2B4C]">{t('checklistEyeContactTitle')}</div>
+            <div className="mb-2 text-sm font-bold text-[#152354]">{t('checklistEyeContactTitle')}</div>
             <div className="space-y-2">
               {pctRow(t('checklistLookingOnRequest'), eye.on_request_pct)}
               {pctRow(t('checklistLookingNameCalled'), eye.name_called_pct)}
@@ -1045,7 +1045,7 @@ export function ChildDetailPageContent() {
           </div>
 
           <div className="rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 p-4">
-            <div className="mb-2 text-sm font-bold text-[#1A2B4C]">{t('checklistEngagementTitle')}</div>
+            <div className="mb-2 text-sm font-bold text-[#152354]">{t('checklistEngagementTitle')}</div>
             <div className="space-y-2">
               {pctRow(t('checklistLookingAtTaskMaterials'), obs1.looking_at_task_materials_pct)}
               {pctRow(t('checklistFollowsSimpleDirectives'), obs1.follows_simple_directives_with_gestures_pct)}
@@ -1053,7 +1053,7 @@ export function ChildDetailPageContent() {
           </div>
 
           <div className="rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/40 p-4">
-            <div className="mb-2 text-sm font-bold text-[#1A2B4C]">{t('checklistComplianceTitle')}</div>
+            <div className="mb-2 text-sm font-bold text-[#152354]">{t('checklistComplianceTitle')}</div>
             <div className="space-y-2">
               {pctRow(t('checklistComeHere5ft'), compliance.come_here_5ft)}
               {pctRow(t('checklistComeAcrossRoom'), compliance.come_from_across_room)}
@@ -1104,7 +1104,12 @@ export function ChildDetailPageContent() {
     ageYears !== null
       ? `${ageYears} ${language === 'id' ? 'tahun' : 'years old'}`
       : null,
-    child.birthdate ? new Date(child.birthdate).toLocaleDateString() : null,
+    child.birthdate
+      ? `${language === 'id' ? 'lahir' : 'born'} ${new Date(child.birthdate).toLocaleDateString(
+          language === 'id' ? 'id-ID' : 'en-GB',
+          { day: 'numeric', month: 'long', year: 'numeric' },
+        )}`
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1169,31 +1174,47 @@ export function ChildDetailPageContent() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8">
-        <DashboardPageHeader
-          icon={User}
-          title={child.name}
-          subtitle={headerSubtitle || t('manageYourChildren')}
-          action={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" className="gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20" onClick={() => router.back()}>
-                <ArrowLeft className="h-4 w-4" aria-hidden />
-                {t('back')}
-              </Button>
-              {(user.role === 'parent' || user.role === 'therapist' || user.role === 'admin') && (
-                <Link href={`/dashboard/logs/new?childId=${child.id}`}>
-                  <Button variant="brand" size="sm" className="gap-1.5">
-                    <Plus className="h-4 w-4" aria-hidden />
-                    {t('newActivityLog')}
-                  </Button>
-                </Link>
-              )}
+      <div className="mx-auto max-w-3xl space-y-4 lg:space-y-6">
+        {/* Design C2: back + name bar, then avatar and age in words. */}
+        <header className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-white"
+              aria-label={t('back')}
+            >
+              <ArrowLeft className="h-5 w-5 text-g-navy" aria-hidden />
+            </button>
+            {canEditHoursTarget && (
+              <button
+                type="button"
+                onClick={openTargetEdit}
+                className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white"
+                aria-label={language === 'id' ? 'Ubah profil & target' : 'Edit profile & target'}
+              >
+                <Pencil className="h-5 w-5 text-g-navy" aria-hidden />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-3.5">
+            <span
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-g-amber font-display text-xl font-extrabold text-g-navy"
+              aria-hidden
+            >
+              {child.name.charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-[22px] font-extrabold leading-tight text-g-navy lg:text-[28px]">
+                {child.name}
+              </h1>
+              <p className="text-sm text-g-mut">{headerSubtitle || t('manageYourChildren')}</p>
             </div>
-          }
-        />
+          </div>
+        </header>
 
         {isChildInactive && (
-          <div className="flex flex-col gap-3 rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354] sm:flex-row sm:items-center sm:justify-between">
             <span>
               {language === 'id'
                 ? 'Profil anak ini nonaktif (dihapus oleh orang tua atau admin). Orang tua tidak lagi melihat profil ini.'
@@ -1228,64 +1249,64 @@ export function ChildDetailPageContent() {
           sentence. Token metering is admin billing data and lives in Children
           Oversight; it is not a number to put in front of a family.
         */}
-        <div
-          className={cn(
-            'grid grid-cols-1 gap-4',
-            isParentOnlyViewer ? 'sm:grid-cols-1' : 'sm:grid-cols-2',
-          )}
-        >
-          <DashboardStatCard
-            value={humanHours(weeklyHoursExecuted, language)}
-            label={
-              language === 'id'
-                ? `dari ${child.monthly_quota} jam minggu ini`
-                : `of ${child.monthly_quota} hours this week`
-            }
-            icon={Gauge}
-            accent="teal"
-            action={
-              canEditHoursTarget ? (
-                <button
-                  type="button"
-                  className="rounded-lg p-1.5 text-[#1A2B4C]/40 hover:bg-[#1A2B4C]/5 hover:text-[#005E58] transition-colors"
-                  onClick={openTargetEdit}
-                  aria-label={
-                    language === 'id' ? 'Ubah target jam mingguan' : 'Edit weekly hours target'
-                  }
-                  title={language === 'id' ? 'Ubah target jam mingguan' : 'Edit weekly hours target'}
-                >
-                  <Pencil className="h-4 w-4" aria-hidden />
-                </button>
-              ) : undefined
-            }
-          />
-          {!isParentOnlyViewer && (
-            <DashboardStatCard
-              value={(child.ai_tokens_used ?? 0).toLocaleString('id-ID')}
-              label={language === 'id' ? 'Token AI anak ini' : 'AI tokens (this child)'}
-              icon={Sparkles}
-              accent="teal"
-            />
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-[#E5E8EB] bg-white px-6 py-5 shadow-sm shadow-[#1A2B4C]/5">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-[#1A2B4C]/70">
-              {language === 'id' ? 'Progres jam mingguan' : 'Weekly hours progress'}
+        <section className="flex flex-col gap-3 rounded-[22px] bg-g-navy p-5 text-white lg:p-7">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-bold uppercase tracking-[0.04em] text-[#BFE9E2]">
+              {language === 'id' ? 'Latihan minggu ini' : 'Practice this week'}
             </span>
-            <span className="text-sm font-bold text-[#1A2B4C]">
-              {humanHours(weeklyHoursExecuted, language)} / {child.monthly_quota}
-              {language === 'id' ? ' jam' : 'h'} ({Math.round(quotaPercentage)}%)
-            </span>
+            {canEditHoursTarget ? (
+              <button
+                type="button"
+                onClick={openTargetEdit}
+                className="min-h-[44px] text-sm font-bold text-[#BFE9E2] underline underline-offset-2 hover:text-white"
+              >
+                {language === 'id'
+                  ? `Target ${child.monthly_quota} jam · Ubah`
+                  : `Target ${child.monthly_quota} h · Edit`}
+              </button>
+            ) : (
+              <span className="text-sm text-g-navy-soft">
+                Target {child.monthly_quota} {language === 'id' ? 'jam' : 'h'}
+              </span>
+            )}
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-[#E5E8EB]">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-display text-[28px] font-extrabold leading-none lg:text-[34px]">
+              {humanHours(weeklyHoursExecuted, language)}
+            </span>
+            <span className="text-sm text-g-navy-soft">
+              {language === 'id' ? 'dari' : 'of'} {child.monthly_quota} {language === 'id' ? 'jam' : 'h'} (
+              {Math.round(quotaPercentage)}%)
+            </span>
+          </p>
+          <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
             <div
-              className={cn('h-full rounded-full transition-all', quotaBarColor(quotaPercentage))}
-              style={{ width: `${Math.min(quotaPercentage, 100)}%` }}
+              className="h-full rounded-full bg-g-teal transition-all"
+              style={{ width: `${Math.max(Math.min(quotaPercentage, 100), 2)}%` }}
+              role="progressbar"
+              aria-valuenow={Math.round(quotaPercentage)}
+              aria-valuemin={0}
+              aria-valuemax={100}
             />
           </div>
-        </div>
+          {(user.role === 'parent' || user.role === 'therapist' || user.role === 'admin') && (
+            <Link href={`/dashboard/logs/new?childId=${child.id}`} className="block lg:max-w-xs">
+              <Button variant="brandOnDark" className="w-full">
+                <Plus className="h-4 w-4" aria-hidden />
+                {language === 'id' ? 'Catatan aktivitas baru' : 'New activity log'}
+              </Button>
+            </Link>
+          )}
+        </section>
+
+        {!isParentOnlyViewer && (
+          <DashboardStatCard
+            value={(child.ai_tokens_used ?? 0).toLocaleString('id-ID')}
+            label={language === 'id' ? 'Token AI anak ini' : 'AI tokens (this child)'}
+            icon={Sparkles}
+            accent="teal"
+          />
+        )}
 
         {/*
           Submitting the observation drops the parent here while two AI
@@ -1294,8 +1315,8 @@ export function ChildDetailPageContent() {
           long, and say they can close the app.
         */}
         {isGatedViewer && !hasApprovedAbaWeek && hasAssessmentForAba && !aiBlockedReason && (
-          <div className="rounded-2xl border border-[#00C1B2]/25 bg-[#00C1B2]/5 p-5">
-            <h3 className="font-montserrat text-sm font-bold text-[#1A2B4C]">
+          <div className="rounded-2xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 p-5">
+            <h3 className="font-montserrat text-sm font-bold text-[#152354]">
               {language === 'id'
                 ? `Sedang menyiapkan program ${child.name}`
                 : `Preparing ${child.name}'s program`}
@@ -1330,23 +1351,23 @@ export function ChildDetailPageContent() {
                     className={cn(
                       'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
                       stage.done
-                        ? 'bg-[#00736C] text-white'
-                        : 'border border-[#00C1B2]/40 text-[#00736C]',
+                        ? 'bg-[#0E6B62] text-white'
+                        : 'border border-[#2BBFAB]/40 text-[#0E6B62]',
                     )}
                     aria-hidden
                   >
                     {stage.done ? '✓' : i + 1}
                   </span>
-                  <span className={stage.done ? 'text-[#1A2B4C]/55 line-through' : 'text-[#1A2B4C]'}>
+                  <span className={stage.done ? 'text-[#152354]/55 line-through' : 'text-[#152354]'}>
                     {stage.title}
-                    <span className="ml-1.5 text-xs font-normal text-[#1A2B4C]/50">
+                    <span className="ml-1.5 text-xs font-normal text-[#152354]/50">
                       · {stage.wait}
                     </span>
                   </span>
                 </li>
               ))}
             </ol>
-            <p className="mt-3 text-xs leading-relaxed text-[#1A2B4C]/65">
+            <p className="mt-3 text-xs leading-relaxed text-[#152354]/65">
               {language === 'id'
                 ? 'Anda boleh menutup aplikasi — kami kirim email begitu program siap dijalankan.'
                 : 'You can close the app — we will email you as soon as the program is ready to run.'}
@@ -1357,18 +1378,18 @@ export function ChildDetailPageContent() {
         {(child.environment || (child.parent && user.role !== 'parent')) && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {child.environment && (
-              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#1A2B4C]/5">
-                <h3 className="font-montserrat text-sm font-bold text-[#1A2B4C]">{t('environment')}</h3>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#1A2B4C]/75">
+              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#152354]/5">
+                <h3 className="font-montserrat text-sm font-bold text-[#152354]">{t('environment')}</h3>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#152354]/75">
                   {child.environment}
                 </p>
               </div>
             )}
             {child.parent && user.role !== 'parent' && (
-              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#1A2B4C]/5">
-                <h3 className="font-montserrat text-sm font-bold text-[#1A2B4C]">Parent</h3>
-                <p className="mt-2 text-sm font-semibold text-[#1A2B4C]">{child.parent.name}</p>
-                <p className="text-sm text-[#1A2B4C]/60">{child.parent.email}</p>
+              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#152354]/5">
+                <h3 className="font-montserrat text-sm font-bold text-[#152354]">Parent</h3>
+                <p className="mt-2 text-sm font-semibold text-[#152354]">{child.parent.name}</p>
+                <p className="text-sm text-[#152354]/60">{child.parent.email}</p>
               </div>
             )}
           </div>
@@ -1381,21 +1402,21 @@ export function ChildDetailPageContent() {
           >
               {renderChecklist(child.initial_observation)}
 
-              <div className="mt-6 rounded-xl border border-[#00C1B2]/20 bg-[#00C1B2]/5 p-4">
+              <div className="mt-6 rounded-xl border border-[#2BBFAB]/20 bg-[#2BBFAB]/5 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-[#00C1B2]/15 p-2">
-                      <Sparkles className="h-4 w-4 text-[#00C1B2]" aria-hidden />
+                    <div className="rounded-lg bg-[#2BBFAB]/15 p-2">
+                      <Sparkles className="h-4 w-4 text-[#2BBFAB]" aria-hidden />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-[#1A2B4C]">{t('aiInitialAssessment')}</h3>
-                      <p className="text-xs text-[#1A2B4C]/60">{t('aiAssessmentSubtitle')}</p>
+                      <h3 className="text-sm font-bold text-[#152354]">{t('aiInitialAssessment')}</h3>
+                      <p className="text-xs text-[#152354]/60">{t('aiAssessmentSubtitle')}</p>
                     </div>
                   </div>
                   {!assessmentForLanguage && !assessmentPending && aiBlockedReason === null && (
                     <div className="flex items-center gap-2">
                       {language === 'id' && englishAssessment ? (
-                        <div className="text-xs font-medium text-[#1A2B4C]/70">
+                        <div className="text-xs font-medium text-[#152354]/70">
                           {generatingAssessment ? t('translating') : t('translating')}
                         </div>
                       ) : (
@@ -1413,14 +1434,14 @@ export function ChildDetailPageContent() {
                 </div>
 
                 {aiBlockedReason && (
-                  <div className="mt-3 rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C]">
+                  <div className="mt-3 rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
                     <div className="font-semibold">
                       {language === 'id'
                         ? 'Laporan asesmen & program mingguan belum dapat dibuat'
                         : 'The assessment report and weekly program could not be created yet'}
                     </div>
-                    <p className="mt-1 text-[#1A2B4C]/80">{aiBlockedReason}</p>
-                    <p className="mt-1 text-[#1A2B4C]/70">
+                    <p className="mt-1 text-[#152354]/80">{aiBlockedReason}</p>
+                    <p className="mt-1 text-[#152354]/70">
                       {language === 'id'
                         ? 'Data observasi awal ananda sudah tersimpan dengan aman. Setelah langganan aktif kembali, laporan dan program akan dibuat otomatis.'
                         : "Your child's initial observation is saved safely. Once the subscription is active again, the report and program are generated automatically."}
@@ -1442,7 +1463,7 @@ export function ChildDetailPageContent() {
                 )}
 
                 {assessmentPending && (
-                  <div className="mt-4 rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#1A2B4C]">
+                  <div className="mt-4 rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
                     {language === 'id'
                       ? 'Laporan AI sedang menunggu peninjauan admin. Laporan akan terlihat setelah disetujui.'
                       : 'This AI report is awaiting admin review. It will appear once approved.'}
@@ -1451,7 +1472,7 @@ export function ChildDetailPageContent() {
                         {' '}
                         <Link
                           href="/dashboard/admin/ai-content-review"
-                          className="font-semibold text-[#1A2B4C] underline hover:text-[#00736C]"
+                          className="font-semibold text-[#152354] underline hover:text-[#0E6B62]"
                         >
                           {language === 'id' ? 'Tinjau sekarang →' : 'Review it now →'}
                         </Link>
@@ -1481,9 +1502,9 @@ export function ChildDetailPageContent() {
             )}
 
             {abaTranslating && (
-              <div className="flex items-center gap-3 rounded-xl border border-[#00C1B2]/25 bg-[#00C1B2]/10 px-3 py-2 text-sm text-[#1A2B4C]">
+              <div className="flex items-center gap-3 rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-3 py-2 text-sm text-[#152354]">
                 <span
-                  className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#00C1B2] border-t-transparent"
+                  className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#2BBFAB] border-t-transparent"
                   aria-hidden
                 />
                 {language === 'id'
@@ -1493,7 +1514,7 @@ export function ChildDetailPageContent() {
             )}
 
             {!hasAssessmentForAba && (
-              <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#1A2B4C]">
+              <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
                 {aiBlockedReason
                   ? language === 'id'
                     ? 'Program mingguan dibuat otomatis setelah laporan asesmen tersedia. Lihat keterangan pada bagian Laporan Asesmen di atas.'
@@ -1503,7 +1524,7 @@ export function ChildDetailPageContent() {
             )}
 
             {hasAssessmentForAba && assessmentPending && !currentWeekRow && (
-              <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#1A2B4C]">
+              <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
                 {language === 'id'
                   ? 'Laporan asesmen sedang ditinjau admin. Program mingguan akan dibuat otomatis dan terlihat setelah disetujui.'
                   : 'The assessment is awaiting admin review. The weekly program is being created automatically and will appear once approved.'}
@@ -1512,7 +1533,7 @@ export function ChildDetailPageContent() {
                     {' '}
                     <Link
                       href="/dashboard/admin/ai-content-review"
-                      className="font-semibold text-[#1A2B4C] underline hover:text-[#00736C]"
+                      className="font-semibold text-[#152354] underline hover:text-[#0E6B62]"
                     >
                       {language === 'id' ? 'Tinjau sekarang →' : 'Review it now →'}
                     </Link>
@@ -1530,8 +1551,8 @@ export function ChildDetailPageContent() {
               consequence before it runs.
             */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-sm text-[#1A2B4C]/80">
-                <span className="font-semibold text-[#1A2B4C]">
+              <div className="text-sm text-[#152354]/80">
+                <span className="font-semibold text-[#152354]">
                   {language === 'id' ? 'Periode program' : 'Program period'}:
                 </span>{' '}
                 <span>
@@ -1546,7 +1567,7 @@ export function ChildDetailPageContent() {
                       : 'Keep practising until the next program is ready'}
                   </span>
                 )}
-                {abaLoading && <span className="ml-2 text-xs text-[#1A2B4C]/50">({t('loading')}…)</span>}
+                {abaLoading && <span className="ml-2 text-xs text-[#152354]/50">({t('loading')}…)</span>}
               </div>
               {(currentWeekRow || hasAssessmentForAba) && (
                 <div className="relative">
@@ -1583,7 +1604,7 @@ export function ChildDetailPageContent() {
                           <button
                             type="button"
                             role="menuitem"
-                            className="block w-full px-4 py-2.5 text-left text-sm text-[#1A2B4C] hover:bg-[#FDF8F1] disabled:opacity-40"
+                            className="block w-full px-4 py-2.5 text-left text-sm text-[#152354] hover:bg-[#FDF8F1] disabled:opacity-40"
                             disabled={!hasAssessmentForAba}
                             onClick={() => {
                               setMaintenanceMenuOpen(false);
@@ -1596,7 +1617,7 @@ export function ChildDetailPageContent() {
                         <button
                           type="button"
                           role="menuitem"
-                          className="block w-full px-4 py-2.5 text-left text-sm text-[#1A2B4C] hover:bg-[#FDF8F1] disabled:opacity-40"
+                          className="block w-full px-4 py-2.5 text-left text-sm text-[#152354] hover:bg-[#FDF8F1] disabled:opacity-40"
                           disabled={
                             !hasAssessmentForAba ||
                             (Boolean(currentWeekRow) && (!canGenerateNewProgram || newProgramIsSameDay))
@@ -1616,11 +1637,11 @@ export function ChildDetailPageContent() {
             </div>
 
             {confirmNewProgram && (
-              <div className="rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 p-4 text-sm text-[#1A2B4C]">
+              <div className="rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 p-4 text-sm text-[#152354]">
                 <p className="font-semibold">
                   {language === 'id' ? 'Buat program baru sekarang?' : 'Generate a new program now?'}
                 </p>
-                <p className="mt-1 leading-relaxed text-[#1A2B4C]/80">
+                <p className="mt-1 leading-relaxed text-[#152354]/80">
                   {language === 'id'
                     ? 'Program yang sekarang akan diganti, dan program baru harus ditinjau tim Gradion dulu sebelum bisa dijalankan. Biasanya butuh 1–2 hari kerja.'
                     : 'This replaces the current program, and the new one must be reviewed by the Gradion team before it can be used. That usually takes 1–2 working days.'}
@@ -1647,7 +1668,7 @@ export function ChildDetailPageContent() {
             {currentWeekRow &&
               currentWeekRow.generated_by === 'auto_progress_gate' &&
               currentWeekRow.review_status !== 'approved' && (
-                <div className="rounded-xl border border-[#00C1B2]/30 bg-gradient-to-r from-[#00C1B2]/15 to-[#FFB900]/10 px-4 py-3 text-sm text-[#1A2B4C]">
+                <div className="rounded-xl border border-[#2BBFAB]/30 bg-gradient-to-r from-[#2BBFAB]/15 to-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
                   <span className="mr-1.5" aria-hidden>
                     🎉
                   </span>
@@ -1676,19 +1697,19 @@ export function ChildDetailPageContent() {
               const consolidating =
                 progressGate.avg_score_pct !== null && progressGate.avg_score_pct < 75;
               return (
-                <div className="rounded-xl border border-[#00C1B2]/25 bg-[#00C1B2]/5 px-4 py-3 text-sm text-[#1A2B4C]">
+                <div className="rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 px-4 py-3 text-sm text-[#152354]">
                   <p className="font-montserrat text-xl font-bold">
                     {language === 'id'
                       ? `${remaining} sesi lagi`
                       : `${remaining} more ${remaining === 1 ? 'session' : 'sessions'}`}
                   </p>
-                  <p className="mt-1 leading-relaxed text-[#1A2B4C]/80">
+                  <p className="mt-1 leading-relaxed text-[#152354]/80">
                     {language === 'id'
                       ? `${blocking ? `${blocking} perlu` : 'Program ini perlu'} ${remaining} sesi lagi. Setelah itu Gradion menyiapkan tahap berikutnya untuk ${child.name} secara otomatis.`
                       : `${blocking ? `${blocking} needs` : 'This program needs'} ${remaining} more ${remaining === 1 ? 'session' : 'sessions'}. After that Gradion prepares the next stage for ${child.name} automatically.`}
                   </p>
                   {consolidating && (
-                    <p className="mt-1 leading-relaxed text-[#1A2B4C]/70">
+                    <p className="mt-1 leading-relaxed text-[#152354]/70">
                       {language === 'id'
                         ? `Rata-rata skor saat ini ${progressGate.avg_score_pct}%, jadi tahap berikutnya akan memantapkan program yang sekarang sambil menambah yang baru — bukan mengulang dari awal.`
                         : `The average score is ${progressGate.avg_score_pct}%, so the next stage will consolidate the current programs and add to them — it is not a restart.`}
@@ -1697,13 +1718,13 @@ export function ChildDetailPageContent() {
                   <button
                     type="button"
                     onClick={() => setShowGateRule((v) => !v)}
-                    className="mt-1 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-semibold text-[#00736C] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                    className="mt-1 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-semibold text-[#0E6B62] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
                     aria-expanded={showGateRule}
                   >
                     {language === 'id' ? 'Kenapa segitu?' : 'Why that many?'}
                   </button>
                   {showGateRule && (
-                    <p className="mt-2 text-xs leading-relaxed text-[#1A2B4C]/65">
+                    <p className="mt-2 text-xs leading-relaxed text-[#152354]/65">
                       {language === 'id'
                         ? `Tahap berikutnya dibuat otomatis saat rata-rata skor ≥75% dan setiap program sudah dijalankan minimal 3×. Kalau rata-rata masih di bawah 75%, tahap berikutnya dibuat setelah setiap program dijalankan 6×, dan program lama dibawa lagi. Saat ini${
                             progressGate.avg_score_pct !== null
@@ -1716,7 +1737,7 @@ export function ChildDetailPageContent() {
                               : ''
                           } and the least-practised program has ${progressGate.min_executions} of ${progressGate.required_executions} runs.`}
                       {isAdminViewer && (
-                        <span className="ml-1 text-[#1A2B4C]/50">
+                        <span className="ml-1 text-[#152354]/50">
                           {language === 'id'
                             ? '(Sebagai admin, Anda tetap bisa membuat program baru.)'
                             : '(As an admin you can still generate a new program.)'}
@@ -1729,17 +1750,17 @@ export function ChildDetailPageContent() {
             })()}
 
             {currentWeekRow?.mainstream_goal_met && (
-              <div className="rounded-xl border border-[#00C1B2]/25 bg-[#00C1B2]/10 px-3 py-2 text-sm text-[#1A2B4C]">
+              <div className="rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-3 py-2 text-sm text-[#152354]">
                 {t('abaProgramMainstreamNote')}
               </div>
             )}
 
             {!currentWeekRow && (
-              <p className="text-sm text-[#1A2B4C]/60">{t('abaProgramNoWeekYet')}</p>
+              <p className="text-sm text-[#152354]/60">{t('abaProgramNoWeekYet')}</p>
             )}
 
             {currentWeekRow && isGatedViewer && currentWeekRow.review_status !== 'approved' && (
-              <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 p-4 text-sm text-[#1A2B4C]">
+              <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 p-4 text-sm text-[#152354]">
                 {language === 'id'
                   ? 'Program mingguan ini sedang menunggu peninjauan admin. Program akan terlihat setelah disetujui.'
                   : 'This weekly program is awaiting admin review. It will appear once approved.'}
@@ -1748,7 +1769,7 @@ export function ChildDetailPageContent() {
                     {' '}
                     <Link
                       href="/dashboard/admin/ai-content-review"
-                      className="font-semibold text-[#1A2B4C] underline hover:text-[#00736C]"
+                      className="font-semibold text-[#152354] underline hover:text-[#0E6B62]"
                     >
                       {language === 'id' ? 'Tinjau sekarang →' : 'Review it now →'}
                     </Link>
@@ -1764,9 +1785,9 @@ export function ChildDetailPageContent() {
                   {isParentOnlyViewer ? (
                     <span />
                   ) : (
-                    <div className="text-sm font-semibold text-[#1A2B4C]">
+                    <div className="text-sm font-semibold text-[#152354]">
                       {t('status')}:{' '}
-                      <span className="rounded-full border border-[#00C1B2]/25 bg-[#00C1B2]/10 px-2 py-0.5 font-mono text-xs text-[#00736C]">
+                      <span className="rounded-full border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-2 py-0.5 font-mono text-xs text-[#0E6B62]">
                         {currentWeekRow.status}
                       </span>
                     </div>
@@ -1795,7 +1816,7 @@ export function ChildDetailPageContent() {
                     <button
                       type="button"
                       onClick={() => openAbaPrintFlow(currentWeekRow)}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded px-2 text-xs font-medium text-[#1A2B4C]/60 underline underline-offset-2 hover:text-[#00736C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded px-2 text-xs font-medium text-[#152354]/60 underline underline-offset-2 hover:text-[#0E6B62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
                     >
                       {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
                     </button>
@@ -1804,7 +1825,7 @@ export function ChildDetailPageContent() {
 
                 {Array.isArray((currentWeekRow.plan_json as any)?.programs) && (
                   <div className="space-y-2">
-                    <div className="text-sm font-bold text-[#1A2B4C]">
+                    <div className="text-sm font-bold text-[#152354]">
                       {language === 'id' ? 'Program' : 'Programs'}
                     </div>
                     <ul className="space-y-2">
@@ -1859,9 +1880,9 @@ export function ChildDetailPageContent() {
                                 }
                               >
                                 <div className="min-w-0">
-                                  <div className="text-sm font-semibold text-[#1A2B4C]">{p.name}</div>
+                                  <div className="text-sm font-semibold text-[#152354]">{p.name}</div>
                                   {p.domain && (
-                                    <div className="mt-0.5 text-xs text-[#1A2B4C]/60">{p.domain}</div>
+                                    <div className="mt-0.5 text-xs text-[#152354]/60">{p.domain}</div>
                                   )}
                                 </div>
                                 {/*
@@ -1872,10 +1893,10 @@ export function ChildDetailPageContent() {
                                 */}
                                 <div className="flex shrink-0 items-center gap-3">
                                   <div className="text-right">
-                                    <div className="text-xs text-[#1A2B4C]/55">
+                                    <div className="text-xs text-[#152354]/55">
                                       {executed} {language === 'id' ? 'dari' : 'of'} {requiredRuns}
                                     </div>
-                                    <div className="text-xs font-bold text-[#1A2B4C]">
+                                    <div className="text-xs font-bold text-[#152354]">
                                       {remainingRuns > 0
                                         ? language === 'id'
                                           ? `${remainingRuns} sesi lagi`
@@ -1885,19 +1906,19 @@ export function ChildDetailPageContent() {
                                           : 'Target met'}
                                     </div>
                                   </div>
-                                  <span className="text-sm text-[#1A2B4C]/40" aria-hidden>
+                                  <span className="text-sm text-[#152354]/40" aria-hidden>
                                     {expanded ? '▾' : '▸'}
                                   </span>
                                 </div>
                               </button>
                               {expanded && (
-                                <div className="space-y-3 border-t border-[#E5E8EB] px-3 pb-3 text-sm text-[#1A2B4C]/80">
+                                <div className="space-y-3 border-t border-[#E5E8EB] px-3 pb-3 text-sm text-[#152354]/80">
                                   {scorePct !== null && (
                                     <div className="pt-2 text-xs">
-                                      <span className="font-semibold text-[#1A2B4C]">
+                                      <span className="font-semibold text-[#152354]">
                                         {language === 'id' ? 'Skor' : 'Score'}
                                       </span>{' '}
-                                      <span className={scorePct >= 75 ? 'text-[#00736C]' : 'text-[#8A6100]'}>
+                                      <span className={scorePct >= 75 ? 'text-[#0E6B62]' : 'text-[#8A6100]'}>
                                         {scorePct}% {language === 'id' ? 'mandiri' : 'independent'}
                                       </span>
                                     </div>
@@ -1907,7 +1928,7 @@ export function ChildDetailPageContent() {
                                   )}
                                   {Array.isArray(p.targets) && p.targets.length > 0 && (
                                     <div className="text-xs">
-                                      <div className="font-semibold text-[#1A2B4C]">
+                                      <div className="font-semibold text-[#152354]">
                                         {language === 'id' ? 'Target' : 'Targets'}
                                       </div>
                                       <div className="mt-1">{(p.targets as string[]).join(' · ')}</div>
@@ -1915,7 +1936,7 @@ export function ChildDetailPageContent() {
                                   )}
                                   {Array.isArray(p.materials) && p.materials.length > 0 && (
                                     <div className="text-xs">
-                                      <div className="font-semibold text-[#1A2B4C]">
+                                      <div className="font-semibold text-[#152354]">
                                         {language === 'id' ? 'Alat' : 'Materials'}
                                       </div>
                                       <div className="mt-1">{(p.materials as string[]).join(' · ')}</div>
@@ -1923,7 +1944,7 @@ export function ChildDetailPageContent() {
                                   )}
                                   {Array.isArray(p.steps) && p.steps.length > 0 && (
                                     <div className="text-xs">
-                                      <div className="font-semibold text-[#1A2B4C]">
+                                      <div className="font-semibold text-[#152354]">
                                         {language === 'id' ? 'Langkah' : 'Steps (Langkah)'}
                                       </div>
                                       <ol className="mt-1 list-decimal space-y-0.5 pl-4">
@@ -1935,7 +1956,7 @@ export function ChildDetailPageContent() {
                                   )}
                                   {Array.isArray(p.prompts) && p.prompts.length > 0 && (
                                     <div className="text-xs">
-                                      <div className="font-semibold text-[#1A2B4C]">
+                                      <div className="font-semibold text-[#152354]">
                                         {language === 'id' ? 'Prompt (bantuan)' : 'Prompts'}
                                       </div>
                                       <ol className="mt-1 list-decimal space-y-0.5 pl-4">
@@ -1947,7 +1968,7 @@ export function ChildDetailPageContent() {
                                   )}
                                   {typeof p.mastery_criteria === 'string' && p.mastery_criteria.trim() && (
                                     <div className="text-xs">
-                                      <div className="font-semibold text-[#1A2B4C]">
+                                      <div className="font-semibold text-[#152354]">
                                         {language === 'id' ? 'Kriteria ketuntasan' : 'Mastery criteria'}
                                       </div>
                                       <div className="mt-1">{p.mastery_criteria}</div>
@@ -1955,14 +1976,14 @@ export function ChildDetailPageContent() {
                                   )}
                                   {demoUrl ? (
                                     <div className="space-y-1 text-xs">
-                                      <div className="font-semibold text-[#1A2B4C]">
+                                      <div className="font-semibold text-[#152354]">
                                         {t('abaProgramVideoTitle')}
                                       </div>
                                       <a
                                         href={demoUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="break-all text-[#00736C] underline hover:text-[#005E58]"
+                                        className="break-all text-[#0E6B62] underline hover:text-[#005E58]"
                                       >
                                         {demoUrl}
                                       </a>
@@ -1985,7 +2006,7 @@ export function ChildDetailPageContent() {
 
             {previousWeeks.length > 0 && (
               <div className="space-y-2">
-                <div className="text-sm font-semibold text-[#1A2B4C]">
+                <div className="text-sm font-semibold text-[#152354]">
                   {language === 'id' ? 'Program sebelumnya' : 'Previous programs'}
                 </div>
                 {previousWeeks.map((w) => {
@@ -2004,10 +2025,10 @@ export function ChildDetailPageContent() {
                         onClick={() => setExpandedPrevWeekId(expanded ? null : w.id)}
                       >
                         <div className="flex flex-wrap items-center gap-2 text-sm">
-                          <span className="font-mono text-[#1A2B4C]">
+                          <span className="font-mono text-[#152354]">
                             {start} → {end}
                           </span>
-                          <span className="rounded-full border border-[#E5E8EB] bg-[#FDF8F1] px-2 py-0.5 font-mono text-xs text-[#1A2B4C]/70">
+                          <span className="rounded-full border border-[#E5E8EB] bg-[#FDF8F1] px-2 py-0.5 font-mono text-xs text-[#152354]/70">
                             {w.status}
                           </span>
                           {gated && (
@@ -2016,40 +2037,40 @@ export function ChildDetailPageContent() {
                             </span>
                           )}
                         </div>
-                        <span className="text-sm text-[#1A2B4C]/40" aria-hidden>
+                        <span className="text-sm text-[#152354]/40" aria-hidden>
                           {expanded ? '▾' : '▸'}
                         </span>
                       </button>
                       {expanded && (
                         <div className="border-t border-[#E5E8EB] px-4 py-3">
                           {gated ? (
-                            <p className="text-sm text-[#1A2B4C]/60">
+                            <p className="text-sm text-[#152354]/60">
                               {language === 'id'
                                 ? 'Program ini belum disetujui admin, jadi isinya belum bisa ditampilkan.'
                                 : 'This program has not been approved by an admin yet, so its content cannot be shown.'}
                             </p>
                           ) : programs.length === 0 ? (
-                            <p className="text-sm text-[#1A2B4C]/60">—</p>
+                            <p className="text-sm text-[#152354]/60">—</p>
                           ) : (
                             <ul className="space-y-2">
                               {programs.map((p: any, idx: number) => (
                                 <li
                                   key={p?.id != null ? String(p.id) : idx}
-                                  className="rounded-lg border border-[#E5E8EB] p-3 text-sm text-[#1A2B4C]"
+                                  className="rounded-lg border border-[#E5E8EB] p-3 text-sm text-[#152354]"
                                 >
                                   <div className="font-semibold">
                                     {String(p?.name ?? '')}
                                     {p?.domain ? (
-                                      <span className="font-normal text-[#1A2B4C]/60"> · {String(p.domain)}</span>
+                                      <span className="font-normal text-[#152354]/60"> · {String(p.domain)}</span>
                                     ) : null}
                                   </div>
                                   {Array.isArray(p?.targets) && p.targets.length > 0 && (
-                                    <div className="mt-1 text-xs text-[#1A2B4C]/70">
+                                    <div className="mt-1 text-xs text-[#152354]/70">
                                       {(p.targets as string[]).join(' · ')}
                                     </div>
                                   )}
                                   {Number.isFinite(Number(p?.recommended_trials_per_day)) && (
-                                    <div className="mt-1 text-xs text-[#1A2B4C]/50">
+                                    <div className="mt-1 text-xs text-[#152354]/50">
                                       {Number(p.recommended_trials_per_day)}{' '}
                                       {language === 'id' ? 'trial/hari' : 'trials/day'}
                                     </div>
@@ -2068,18 +2089,18 @@ export function ChildDetailPageContent() {
         </DashboardCollapsibleSection>
 
         {abaModalOpen && abaActiveWeek && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A2B4C]/50 px-4 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#152354]/50 px-4 backdrop-blur-sm">
             <div className="w-full max-w-lg rounded-2xl border border-[#E5E8EB] bg-white p-6 shadow-xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-montserrat text-lg font-bold text-[#1A2B4C]">
+                  <h3 className="font-montserrat text-lg font-bold text-[#152354]">
                     {t('abaProgramModeUpload')}
                   </h3>
-                  <p className="mt-1 text-sm text-[#1A2B4C]/60">{t('abaProgramModeUploadHint')}</p>
+                  <p className="mt-1 text-sm text-[#152354]/60">{t('abaProgramModeUploadHint')}</p>
                 </div>
                 <button
                   type="button"
-                  className="rounded-lg px-2 py-1 text-sm text-[#1A2B4C]/50 transition-colors hover:bg-[#E5E8EB] hover:text-[#1A2B4C]"
+                  className="rounded-lg px-2 py-1 text-sm text-[#152354]/50 transition-colors hover:bg-[#E5E8EB] hover:text-[#152354]"
                   onClick={resetAbaModal}
                 >
                   ✕
@@ -2101,7 +2122,7 @@ export function ChildDetailPageContent() {
                   resetAbaModal();
                   if (week) void handleChooseAbaMode('guided', week, pid);
                 }}
-                className="mt-4 rounded text-xs font-medium text-[#00736C] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C1B2]/40"
+                className="mt-4 rounded text-xs font-medium text-[#0E6B62] underline underline-offset-2 hover:text-[#005E58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
               >
                 {language === 'id'
                   ? '← Pakai panduan di website saja'
@@ -2109,9 +2130,9 @@ export function ChildDetailPageContent() {
               </button>
 
               {abaChosenMode === 'upload' && abaSessionId && (
-                <div className="mt-4 space-y-3 rounded-xl border border-[#00C1B2]/20 bg-[#00C1B2]/5 p-4">
+                <div className="mt-4 space-y-3 rounded-xl border border-[#2BBFAB]/20 bg-[#2BBFAB]/5 p-4">
                   <a
-                    className="text-sm font-medium text-[#00736C] underline hover:text-[#005E58]"
+                    className="text-sm font-medium text-[#0E6B62] underline hover:text-[#005E58]"
                     href="/therapy-notes-mr-andrew.pdf"
                     target="_blank"
                     rel="noreferrer"
@@ -2119,21 +2140,21 @@ export function ChildDetailPageContent() {
                     {t('abaProgramDownloadPdf')}
                   </a>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[#1A2B4C]/70">
+                    <label className="mb-1 block text-xs font-medium text-[#152354]/70">
                       {t('abaProgramUploadPhoto')}
                     </label>
                     <input
                       type="file"
                       accept="image/*"
                       disabled={abaUploading}
-                      className="text-sm text-[#1A2B4C]"
+                      className="text-sm text-[#152354]"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) void handleUploadTherapyNotes(f);
                       }}
                     />
                     {abaUploading && (
-                      <div className="mt-2 text-xs text-[#00736C]">{t('abaProgramUploading')}</div>
+                      <div className="mt-2 text-xs text-[#0E6B62]">{t('abaProgramUploading')}</div>
                     )}
                   </div>
                 </div>
@@ -2144,22 +2165,22 @@ export function ChildDetailPageContent() {
 
         <DashboardCollapsibleSection title={t('activityLogHistory')}>
             {activityLogs.length === 0 ? (
-              <p className="py-8 text-center text-sm text-[#1A2B4C]/50">{t('noActivityLogsYet')}</p>
+              <p className="py-8 text-center text-sm text-[#152354]/50">{t('noActivityLogsYet')}</p>
             ) : (
               <div className="space-y-3">
                 {activityLogs.map((log) => (
                   <Link
                     key={log.id}
                     href={`/dashboard/logs/${log.id}/review`}
-                    className="block rounded-xl border border-[#E5E8EB] bg-white p-4 transition-all hover:border-[#00C1B2]/30 hover:shadow-md"
+                    className="block rounded-xl border border-[#E5E8EB] bg-white p-4 transition-all hover:border-[#2BBFAB]/30 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
-                          <p className="font-semibold text-[#1A2B4C]">
+                          <p className="font-semibold text-[#152354]">
                             {new Date(log.log_date).toLocaleDateString()}
                           </p>
-                          <span className="text-xs text-[#1A2B4C]/50">
+                          <span className="text-xs text-[#152354]/50">
                             ·{' '}
                             {(log.duration_hours ?? 3) % 1 === 0
                               ? (log.duration_hours ?? 3)
@@ -2170,14 +2191,14 @@ export function ChildDetailPageContent() {
                             {log.status}
                           </span>
                           {log.aba_session_id && (
-                            <span className="rounded-full border border-[#1A2B4C]/15 bg-[#1A2B4C]/5 px-2.5 py-0.5 text-xs font-semibold text-[#1A2B4C]/70">
+                            <span className="rounded-full border border-[#152354]/15 bg-[#152354]/5 px-2.5 py-0.5 text-xs font-semibold text-[#152354]/70">
                               {language === 'id' ? 'Program ABA' : 'ABA Program'}
                             </span>
                           )}
                         </div>
-                        <p className="mb-2 text-sm text-[#1A2B4C]/70">
+                        <p className="mb-2 text-sm text-[#152354]/70">
                           {t('createdByLabel')}:{' '}
-                          <span className="font-medium text-[#1A2B4C]">
+                          <span className="font-medium text-[#152354]">
                             {log.creator?.name ||
                               (log.creator_role === 'parent'
                                 ? 'Parent'
@@ -2198,9 +2219,9 @@ export function ChildDetailPageContent() {
                         </p>
                         <ActivityLogEntryBody log={log} language={language} />
                         {log.therapist_comment && (
-                          <div className="mt-2 rounded-lg border border-[#00C1B2]/20 bg-[#00C1B2]/5 p-2">
-                            <p className="text-xs font-medium text-[#00736C]">Review Comment:</p>
-                            <p className="text-sm text-[#1A2B4C]/80">{log.therapist_comment}</p>
+                          <div className="mt-2 rounded-lg border border-[#2BBFAB]/20 bg-[#2BBFAB]/5 p-2">
+                            <p className="text-xs font-medium text-[#0E6B62]">Review Comment:</p>
+                            <p className="text-sm text-[#152354]/80">{log.therapist_comment}</p>
                           </div>
                         )}
                       </div>
@@ -2212,11 +2233,11 @@ export function ChildDetailPageContent() {
         </DashboardCollapsibleSection>
 
         {canDeleteChild && (
-          <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm shadow-[#1A2B4C]/5">
+          <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm shadow-[#152354]/5">
             <h3 className="font-montserrat text-sm font-bold text-red-600">
               {language === 'id' ? 'Hapus profil anak' : 'Delete child profile'}
             </h3>
-            <p className="mt-1 text-sm text-[#1A2B4C]/65">
+            <p className="mt-1 text-sm text-[#152354]/65">
               {user.role === 'admin'
                 ? language === 'id'
                   ? 'Profil akan ditandai nonaktif dan hilang dari tampilan orang tua. Admin dapat mengaktifkannya kembali kapan saja.'
@@ -2273,8 +2294,8 @@ export function ChildDetailPageContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#1A2B4C]">{t('weeklyHoursTarget')}</h2>
-              <p className="mt-0.5 text-xs text-[#1A2B4C]/60">
+              <h2 className="text-lg font-semibold text-[#152354]">{t('weeklyHoursTarget')}</h2>
+              <p className="mt-0.5 text-xs text-[#152354]/60">
                 {language === 'id'
                   ? 'Berapa jam latihan di rumah yang ditargetkan per minggu untuk anak ini.'
                   : 'How many hours of home practice you aim for each week for this child.'}
@@ -2293,7 +2314,7 @@ export function ChildDetailPageContent() {
                 min={1}
                 max={100}
                 inputMode="numeric"
-                className="w-28 rounded-lg border border-gray-300 px-3 py-2 text-lg font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/40"
+                className="w-28 rounded-lg border border-gray-300 px-3 py-2 text-lg font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/40"
                 value={targetValue}
                 onChange={(e) => setTargetValue(e.target.value)}
                 onKeyDown={(e) => {
@@ -2301,7 +2322,7 @@ export function ChildDetailPageContent() {
                 }}
                 autoFocus
               />
-              <span className="text-sm text-[#1A2B4C]/70">
+              <span className="text-sm text-[#152354]/70">
                 {language === 'id' ? 'jam / minggu' : 'hours / week'}
               </span>
             </div>

@@ -15,7 +15,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="mb-1.5 block text-sm font-bold text-g-navy">
             {label}
           </label>
         )}
@@ -24,7 +24,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             ref={ref}
             type={showPassword ? 'text' : 'password'}
             className={cn(
-              'w-full px-4 py-2 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent',
+              'w-full min-h-[52px] rounded-[14px] border-2 border-g-line bg-white px-4 pr-12 text-base text-g-navy focus:outline-none focus:ring-2 focus:ring-g-teal/30 focus:border-g-teal',
               error && 'border-red-500 focus:ring-red-500',
               className
             )}

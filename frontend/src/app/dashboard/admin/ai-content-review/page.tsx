@@ -272,7 +272,7 @@ export default function AiContentReviewPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama anak atau orang tua…"
               aria-label="Search by child or parent name"
-              className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-600 focus:border-[#00C1B2] focus:outline-none focus:ring-2 focus:ring-[#00C1B2]/30"
+              className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-600 focus:border-[#2BBFAB] focus:outline-none focus:ring-2 focus:ring-[#2BBFAB]/30"
             />
           </div>
         </div>

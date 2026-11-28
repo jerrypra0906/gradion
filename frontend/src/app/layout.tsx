@@ -1,15 +1,21 @@
 import type { Metadata } from 'next';
-import { Inter, Montserrat } from 'next/font/google';
+import { DM_Sans, Sora } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { AdSenseScript } from '@/components/ads';
 import { siteUrl, siteName } from '@/lib/site';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const montserrat = Montserrat({
+// Design system: DM Sans for body copy, Sora for headings and numbers.
+// `font-montserrat` / `font-display` both resolve to Sora (see tailwind.config.ts).
+const dmSans = DM_Sans({
   subsets: ['latin'],
-  variable: '--font-montserrat',
+  variable: '--font-sans',
+  weight: ['400', '500', '700'],
+});
+const sora = Sora({
+  subsets: ['latin'],
+  variable: '--font-display',
   weight: ['600', '700', '800'],
 });
 const defaultTitle = 'Gradion — Platform ABA & Pendampingan Autisme untuk Keluarga Indonesia';
@@ -122,7 +128,7 @@ export default function RootLayout({
 
   return (
     <html lang="en">
-      <body className={`${inter.className} ${montserrat.variable}`}>
+      <body className={`${dmSans.className} ${dmSans.variable} ${sora.variable}`}>
         {/* Google Analytics */}
         {gaId && (
           <>
