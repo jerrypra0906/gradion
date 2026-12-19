@@ -19,7 +19,7 @@ import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader'
 import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
 import { DashboardCollapsibleSection } from '@/components/dashboard/DashboardCollapsibleSection';
 import { ActivityLogEntryBody } from '@/components/dashboard/ActivityLogEntryBody';
-import { getCreatorBadgeClass, getLogStatusBadgeClass } from '@/components/dashboard/dashboardBadges';
+import { getCreatorBadgeClass, getLogStatusBadgeClass, getLogStatusLabel, getCreatorRoleLabel, formatLogDate } from '@/components/dashboard/dashboardBadges';
 import {
   apiClient,
   Child,
@@ -39,7 +39,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/hooks/useTranslation';
-import { cn } from '@/lib/utils';
+import { cn, humanHours, stripListNumber } from '@/lib/utils';
 
 function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
@@ -74,19 +74,6 @@ function formatChildAgeYears(birthdate: string | undefined) {
 }
 
 
-/**
- * Practice time as a parent says it — "50 menit dari 3 jam minggu ini" — not
- * "0.83/3h". The stat cards were reading like a developer console.
- */
-function humanHours(h: number, language: string): string {
-  const mins = Math.round(h * 60);
-  if (mins < 60) return language === 'id' ? `${mins} menit` : `${mins} min`;
-  const whole = Math.floor(mins / 60);
-  const rest = mins % 60;
-  const hourWord = language === 'id' ? 'jam' : whole === 1 ? 'hour' : 'hours';
-  if (rest === 0) return `${whole} ${hourWord}`;
-  return language === 'id' ? `${whole} jam ${rest} menit` : `${whole}h ${rest}m`;
-}
 
 /** "2026-06-29" → "29 Jun". Parents do not read ISO dates. */
 function humanYmd(ymd: string | null, language: string): string {
@@ -284,10 +271,26 @@ export function ChildDetailPageContent() {
     return () => window.removeEventListener('focus', handleFocus);
   }, [user, params.id]);
 
+  // Right after the assessment is submitted the server writes the report and
+  // the first week in the background (2–4 minutes). Poll so the "preparing"
+  // steps tick off on their own instead of waiting for a manual refresh.
+  useEffect(() => {
+    if (!child?.ai_setup_in_progress) return;
+    const timer = window.setInterval(() => {
+      fetchChild();
+      fetchAbaWeeks();
+    }, 8000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [child?.ai_setup_in_progress, params.id]);
+
   // Backfill: assessment may exist (incl. pending admin review) but the first ABA week was never created.
   useEffect(() => {
     if (!child || !user || loading || abaLoading || abaGenerating) return;
     if (abaWeeks.length > 0) return;
+    // The server is already writing the assessment / first week in the
+    // background; a second request would only bounce off its in-flight guard.
+    if (child.ai_setup_in_progress) return;
 
     const localizedAssessment =
       language === 'id' ? child.initial_assessment_report_id : child.initial_assessment_report;
@@ -302,6 +305,7 @@ export function ChildDetailPageContent() {
   }, [
     child?.id,
     child?.has_pending_assessment,
+    child?.ai_setup_in_progress,
     child?.initial_assessment_report,
     child?.initial_assessment_report_id,
     abaWeeks.length,
@@ -379,7 +383,14 @@ export function ChildDetailPageContent() {
         setAbaError(response.data.error || 'Failed to generate program');
       }
     } catch (err: any) {
-      setAbaError(err.response?.data?.error || 'Failed to generate program');
+      if (err.response?.status === 409) {
+        // Another request (usually the background job started when the child
+        // was created) is already writing this week. Keep showing "preparing"
+        // and let the poll below pick the week up.
+        await fetchChild();
+      } else {
+        setAbaError(err.response?.data?.error || 'Failed to generate program');
+      }
     } finally {
       setAbaGenerating(false);
     }
@@ -1117,6 +1128,8 @@ export function ChildDetailPageContent() {
     language === 'id' ? child.initial_assessment_report_id : child.initial_assessment_report;
   const hasAssessmentForAba =
     Boolean(assessmentForLanguage) || Boolean(child.has_pending_assessment);
+  /** The server is still writing the assessment or first week in the background. */
+  const aiSetupRunning = Boolean(child.ai_setup_in_progress);
   const englishAssessment = child.initial_assessment_report;
   // AI content is hidden until approved. Admins get the same gated view as
   // parents here — they review content in the AI Content Review page.
@@ -1314,7 +1327,10 @@ export function ChildDetailPageContent() {
           nothing said so. Name the three waits in sequence, say roughly how
           long, and say they can close the app.
         */}
-        {isGatedViewer && !hasApprovedAbaWeek && hasAssessmentForAba && !aiBlockedReason && (
+        {isGatedViewer &&
+          !hasApprovedAbaWeek &&
+          (hasAssessmentForAba || aiSetupRunning) &&
+          !aiBlockedReason && (
           <div className="rounded-2xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/5 p-5">
             <h3 className="font-montserrat text-sm font-bold text-[#152354]">
               {language === 'id'
@@ -1413,7 +1429,7 @@ export function ChildDetailPageContent() {
                       <p className="text-xs text-[#152354]/60">{t('aiAssessmentSubtitle')}</p>
                     </div>
                   </div>
-                  {!assessmentForLanguage && !assessmentPending && aiBlockedReason === null && (
+                  {!assessmentForLanguage && !assessmentPending && !aiSetupRunning && aiBlockedReason === null && (
                     <div className="flex items-center gap-2">
                       {language === 'id' && englishAssessment ? (
                         <div className="text-xs font-medium text-[#152354]/70">
@@ -1513,7 +1529,7 @@ export function ChildDetailPageContent() {
               </div>
             )}
 
-            {!hasAssessmentForAba && (
+            {!hasAssessmentForAba && !aiSetupRunning && (
               <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
                 {aiBlockedReason
                   ? language === 'id'
@@ -1949,7 +1965,7 @@ export function ChildDetailPageContent() {
                                       </div>
                                       <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                                         {(p.steps as string[]).map((s, i) => (
-                                          <li key={i}>{s}</li>
+                                          <li key={i}>{stripListNumber(s)}</li>
                                         ))}
                                       </ol>
                                     </div>
@@ -1961,7 +1977,7 @@ export function ChildDetailPageContent() {
                                       </div>
                                       <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                                         {(p.prompts as string[]).map((s, i) => (
-                                          <li key={i}>{s}</li>
+                                          <li key={i}>{stripListNumber(s)}</li>
                                         ))}
                                       </ol>
                                     </div>
@@ -2178,17 +2194,13 @@ export function ChildDetailPageContent() {
                       <div className="min-w-0 flex-1">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-[#152354]">
-                            {new Date(log.log_date).toLocaleDateString()}
+                            {formatLogDate(log.log_date, language)}
                           </p>
                           <span className="text-xs text-[#152354]/50">
-                            ·{' '}
-                            {(log.duration_hours ?? 3) % 1 === 0
-                              ? (log.duration_hours ?? 3)
-                              : Number((log.duration_hours ?? 3).toFixed(2))}{' '}
-                            h
+                            · {humanHours(log.duration_hours ?? 3, language)}
                           </span>
                           <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', getLogStatusBadgeClass(log.status))}>
-                            {log.status}
+                            {getLogStatusLabel(log.status, language)}
                           </span>
                           {log.aba_session_id && (
                             <span className="rounded-full border border-[#152354]/15 bg-[#152354]/5 px-2.5 py-0.5 text-xs font-semibold text-[#152354]/70">
@@ -2200,11 +2212,8 @@ export function ChildDetailPageContent() {
                           {t('createdByLabel')}:{' '}
                           <span className="font-medium text-[#152354]">
                             {log.creator?.name ||
-                              (log.creator_role === 'parent'
-                                ? 'Parent'
-                                : log.creator_role === 'therapist'
-                                  ? 'Therapist'
-                                  : 'Unknown')}
+                              getCreatorRoleLabel(log.creator_role, language) ||
+                              (language === 'id' ? 'Tidak diketahui' : 'Unknown')}
                           </span>
                           {log.creator_role && (
                             <span
@@ -2213,7 +2222,7 @@ export function ChildDetailPageContent() {
                                 getCreatorBadgeClass(log.creator_role),
                               )}
                             >
-                              {log.creator_role}
+                              {getCreatorRoleLabel(log.creator_role, language)}
                             </span>
                           )}
                         </p>

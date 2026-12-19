@@ -7,10 +7,12 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader';
 import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
 import { ChildCard } from '@/components/dashboard/ChildCard';
+import { ChildDraftResumeCard, useChildDraftSummary } from '@/components/dashboard/ChildDraftResumeCard';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiClient, AITokenWalletSummary, Child, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { humanHours } from '@/lib/utils';
 
 /** "4 tahun 8 bulan" — the design's age line, in words rather than a date. */
 function formatChildAge(birthdate: string | undefined, language: string) {
@@ -32,6 +34,7 @@ type PracticeRow = { child_id: number; hours_target: number; hours_executed: num
 export function ChildrenPageContent() {
   const { user } = useAuthStore();
   const { t, language } = useTranslation();
+  const childDraft = useChildDraftSummary(user?.role === 'parent' ? user.id : null);
   const [children, setChildren] = useState<Child[]>([]);
   const [tokenWallet, setTokenWallet] = useState<AITokenWalletSummary | null>(null);
   const [practice, setPractice] = useState<Record<number, PracticeRow>>({});
@@ -174,13 +177,15 @@ export function ChildrenPageContent() {
           </div>
         )}
 
+        {childDraft && canAddChild && <ChildDraftResumeCard draft={childDraft} language={language} />}
+
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-44 animate-pulse rounded-[20px] border border-g-line bg-white" />
             ))}
           </div>
-        ) : children.length === 0 ? (
+        ) : children.length === 0 && childDraft && canAddChild ? null : children.length === 0 ? (
           <div className="rounded-[20px] border border-g-line bg-white px-6 py-12 text-center">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-g-teal-bg">
               <UserPlus className="h-7 w-7 text-g-teal-ink" aria-hidden />
@@ -188,7 +193,7 @@ export function ChildrenPageContent() {
             <h2 className="font-display text-xl font-bold text-g-navy">{t('noChildren')}</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-g-mut">
               {user.role === 'parent'
-                ? 'Kenalkan anak Anda. Setelah asesmen awal, program latihan pertama langsung siap.'
+                ? 'Kenalkan anak Anda dan isi asesmen awal. Gradion lalu menyusun program latihan pertama, diperiksa tim klinis dalam 1–2 hari kerja.'
                 : 'Belum ada anak yang ditugaskan ke akun Anda.'}
             </p>
             {canAddChild && (
@@ -217,12 +222,14 @@ export function ChildrenPageContent() {
                   // (README "Numbers to parents"), so the parent tile shows
                   // this week's practice instead of the design's token quota.
                   <DashboardStatCard
-                    value={`${Number(
-                      Object.values(practice)
-                        .reduce((sum, r) => sum + r.hours_executed, 0)
-                        .toFixed(1),
-                    )} / ${Object.values(practice).reduce((sum, r) => sum + r.hours_target, 0)} jam`}
-                    label={language === 'id' ? 'Latihan minggu ini' : 'Practice this week'}
+                    value={humanHours(
+                      Object.values(practice).reduce((sum, r) => sum + r.hours_executed, 0),
+                      language,
+                    )}
+                    label={`${language === 'id' ? 'Latihan minggu ini · target' : 'Practice this week · target'} ${humanHours(
+                      Object.values(practice).reduce((sum, r) => sum + r.hours_target, 0),
+                      language,
+                    )}`}
                     icon={Clock}
                     accent="gold"
                   />

@@ -197,6 +197,8 @@ export interface Child {
   has_pending_assessment?: boolean;
   /** Why AI content is missing (lapsed subscription, no tokens, feature off). */
   ai_availability?: { available: boolean; reason: string | null };
+  /** The assessment or first weekly program is being generated right now. */
+  ai_setup_in_progress?: boolean;
   /** Soft delete: false = deactivated (visible to admin only). */
   is_active?: boolean;
   deactivated_at?: string | null;

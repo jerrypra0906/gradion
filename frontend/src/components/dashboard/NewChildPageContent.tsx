@@ -23,11 +23,7 @@ import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
-
-// v3: sliders replaced by anchored plain-language choices and nothing is
-// pre-selected, so v2 drafts (whose F/S defaulted to "0") would resurrect a
-// guessed "never" as a real answer. Old drafts are ignored.
-const DRAFT_VERSION = 'v3';
+import { childDraftKey } from '@/lib/childDraft';
 
 type Step = 1 | 2 | 3;
 
@@ -42,6 +38,8 @@ type ChildDraft = {
   };
   observations: ObsFlatFormState[];
   activeObsIndex: number;
+  /** Assessment screen the parent was on, so a resumed draft opens there. */
+  wizardIndex?: number;
   savedAt: number;
 };
 
@@ -85,6 +83,7 @@ export function NewChildPageContent() {
   const [template, setTemplate] = useState<IOTemplateJson>(defaultInitialObservationTemplate());
   const [templateLoading, setTemplateLoading] = useState(true);
   const [activeObsIndex, setActiveObsIndex] = useState(0);
+  const [wizardIndex, setWizardIndex] = useState(0);
   const [observations, setObservations] = useState<ObsFlatFormState[]>([
     createEmptyObsFromTemplate(defaultInitialObservationTemplate()),
   ]);
@@ -115,7 +114,7 @@ export function NewChildPageContent() {
     [observations, template],
   );
 
-  const draftKey = user ? `gradion-child-draft-${DRAFT_VERSION}:${user.id}` : null;
+  const draftKey = user ? childDraftKey(user.id) : null;
   const [hydrated, setHydrated] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const draftRestoredRef = useRef(false);
@@ -140,6 +139,7 @@ export function NewChildPageContent() {
           if (restoredObs) setObservations(restoredObs);
           setStep(restoredStep);
           if (typeof draft.activeObsIndex === 'number') setActiveObsIndex(draft.activeObsIndex);
+          if (typeof draft.wizardIndex === 'number') setWizardIndex(draft.wizardIndex);
           if (typeof draft.savedAt === 'number') setDraftSavedAt(draft.savedAt);
 
           if (hasDraftContent(restoredForm, restoredStep, restoredObs || [])) {
@@ -191,13 +191,13 @@ export function NewChildPageContent() {
         return;
       }
       const savedAt = Date.now();
-      const draft: ChildDraft = { step, formData, observations, activeObsIndex, savedAt };
+      const draft: ChildDraft = { step, formData, observations, activeObsIndex, wizardIndex, savedAt };
       localStorage.setItem(draftKey, JSON.stringify(draft));
       setDraftSavedAt(savedAt);
     } catch {
       // Ignore storage errors
     }
-  }, [hydrated, draftKey, step, formData, observations, activeObsIndex]);
+  }, [hydrated, draftKey, step, formData, observations, activeObsIndex, wizardIndex]);
 
   const clearDraft = () => {
     if (!draftKey) return;
@@ -216,6 +216,7 @@ export function NewChildPageContent() {
           formData,
           observations,
           activeObsIndex,
+          wizardIndex,
           savedAt: Date.now(),
         };
         localStorage.setItem(draftKey, JSON.stringify(draft));
@@ -236,6 +237,7 @@ export function NewChildPageContent() {
     setFormData(emptyFormData());
     setObservations([createEmptyObsFromTemplate(template)]);
     setActiveObsIndex(0);
+    setWizardIndex(0);
     setError('');
   };
 
@@ -391,7 +393,7 @@ export function NewChildPageContent() {
               <span className="shrink-0 text-sm font-bold text-g-mut">{step}/3</span>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-              {[id ? '1 · Profil' : '1 · Profile', id ? '2 · Asesmen awal' : '2 · First assessment', id ? '3 · Sesi pertama' : '3 · First session'].map((label, i) => {
+              {[id ? '1 · Profil' : '1 · Profile', id ? '2 · Asesmen awal' : '2 · First assessment', id ? '3 · Program pertama' : '3 · First program'].map((label, i) => {
                 const stage = step === 3 ? 2 : 1;
                 return (
                   <span key={label} className={i + 1 === stage ? 'font-bold text-g-navy' : i + 1 < stage ? 'text-g-teal-ink' : 'text-g-mut'}>
@@ -573,6 +575,8 @@ export function NewChildPageContent() {
                   onRestLater={handleSaveDraftAndExit}
                   onExitStart={() => setStep(2)}
                   finishing={loading}
+                  initialIndex={wizardIndex}
+                  onIndexChange={setWizardIndex}
                 />
               )}
               {!templateLoading && assessmentView === 'list' && (

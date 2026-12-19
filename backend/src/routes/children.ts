@@ -12,7 +12,11 @@ import {
   checkTokenQuota,
   updateTokenUsage,
 } from '../services/ai.service.js';
-import { ensureFirstAbaWeekForChild } from '../services/abaProgramGeneration.service.js';
+import {
+  ensureFirstAbaWeekForChild,
+  isChildAiSetupInFlight,
+  markChildAiSetup,
+} from '../services/abaProgramGeneration.service.js';
 import { notifyAdminsOfPendingAiContent } from '../services/reviewNotification.service.js';
 import {
   computeWeeklyExecutedHours,
@@ -353,6 +357,7 @@ export async function childrenRoutes(
           weekly_hours_executed,
           ai_tokens_used: tokenUsage._sum.tokens ?? 0,
           ai_availability: aiAvailability,
+          ai_setup_in_progress: isChildAiSetupInFlight(childId),
         },
       };
     }
@@ -658,6 +663,7 @@ export async function childrenRoutes(
         const diagnosis = child.diagnosis;
         const initialObservation = child.initial_observation;
 
+        markChildAiSetup(childId, true);
         void (async () => {
           try {
             const aiGate = await assertInitialAssessmentAICapability(parentId);
@@ -717,6 +723,8 @@ export async function childrenRoutes(
               { error: error?.message, childId },
               'Failed to auto-generate initial assessment report'
             );
+          } finally {
+            markChildAiSetup(childId, false);
           }
         })();
       }

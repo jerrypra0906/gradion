@@ -6,7 +6,7 @@ import {
 const EN_GUIDED_LINE2 = 'Give the instruction once. Prompt if needed (p).';
 const ID_GUIDED_LINE2 = 'Beri instruksi sekali. Beri isyarat bila perlu (p).';
 const EN_GUIDED_LINE3 = 'Mark each trial: + (independent), p (prompted), - (incorrect).';
-const ID_GUIDED_LINE3 = 'Tandai setiap trial: + (mandiri), p (dibantu), - (salah).';
+const ID_GUIDED_LINE3 = 'Tandai setiap trial: + (mandiri), p (dibantu), − (belum bisa).';
 
 export async function translateWeeklyAbaPlanJson(input: {
   fromPlanJson: unknown;

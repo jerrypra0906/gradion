@@ -52,6 +52,29 @@ export type GenerateAbaWeekResult =
  */
 const generationInFlight = new Set<string>();
 
+/**
+ * Children whose background setup (assessment report, then the first week)
+ * started at creation is still running. The child page reads this so it shows
+ * "preparing" instead of offering a manual "Generate" button that would race
+ * the background job.
+ */
+const childSetupInFlight = new Set<number>();
+
+export function markChildAiSetup(childId: number, running: boolean): void {
+  if (running) childSetupInFlight.add(childId);
+  else childSetupInFlight.delete(childId);
+}
+
+/** True while this child's assessment or weekly program is being generated. */
+export function isChildAiSetupInFlight(childId: number): boolean {
+  if (childSetupInFlight.has(childId)) return true;
+  const prefix = `${childId}:`;
+  for (const key of generationInFlight) {
+    if (key.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
 export async function generateAbaWeekForChild(input: {
   childId: number;
   userId: number;

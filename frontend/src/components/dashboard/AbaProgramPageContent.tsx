@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { useTranslation } from '@/hooks/useTranslation';
 import { planLanguageNotice, useAbaPlanLanguage } from '@/hooks/useAbaPlanLanguage';
 import { moduleForProgram, moduleLengthLabel } from '@/lib/modules';
-import { cn } from '@/lib/utils';
+import { cn, stripListNumber } from '@/lib/utils';
 import { ProgramVideoCapture } from '@/components/aba/ProgramVideoCapture';
 
 type GuidedActivity = {
@@ -781,7 +781,7 @@ export function AbaProgramPageContent() {
                     </div>
                     <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                       {(linkedProgram.steps as string[]).map((s, i) => (
-                        <li key={i}>{s}</li>
+                        <li key={i}>{stripListNumber(s)}</li>
                       ))}
                     </ol>
                   </div>
@@ -793,7 +793,7 @@ export function AbaProgramPageContent() {
                     </div>
                     <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                       {(linkedProgram.prompts as string[]).map((s, i) => (
-                        <li key={i}>{s}</li>
+                        <li key={i}>{stripListNumber(s)}</li>
                       ))}
                     </ol>
                   </div>
@@ -891,7 +891,7 @@ export function AbaProgramPageContent() {
           >
             <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[#152354]/85">
               {current.steps.map((s, i) => (
-                <li key={i}>{localizeGuidedStepDisplay(s, language)}</li>
+                <li key={i}>{stripListNumber(localizeGuidedStepDisplay(s, language))}</li>
               ))}
             </ol>
           </DashboardSectionCard>

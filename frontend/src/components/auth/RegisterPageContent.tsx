@@ -165,7 +165,8 @@ export function RegisterPageContent() {
     setLoading(true);
 
     try {
-      const message = await register(
+      // The API answers in English; parents see Indonesian.
+      await register(
         formData.name,
         formData.email,
         formData.password,
@@ -173,7 +174,7 @@ export function RegisterPageContent() {
         formData.phone_number,
         formData.referral_code || undefined,
       );
-      setSuccess(message);
+      setSuccess('Akun berhasil dibuat. Cek email Anda untuk mengonfirmasi akun.');
       setFormData({
         name: '',
         email: '',
@@ -187,7 +188,12 @@ export function RegisterPageContent() {
       setStep(1);
       setTimeout(() => router.push('/verify-email'), 1500);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Pendaftaran gagal');
+      const msg = err instanceof Error ? err.message : '';
+      setError(
+        /already exists/i.test(msg)
+          ? 'Email ini sudah terdaftar. Silakan masuk.'
+          : msg || 'Pendaftaran gagal',
+      );
     } finally {
       setLoading(false);
     }
