@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight, User } from 'lucide-react';
 import { Child } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, humanHours } from '@/lib/utils';
 
 interface ChildCardProps {
   child: Child;
@@ -58,7 +58,6 @@ export function ChildCard({
 
   const practicePct =
     practice && practice.target > 0 ? Math.min(100, Math.round((practice.executed / practice.target) * 100)) : 0;
-  const fmtH = (h: number) => (h % 1 === 0 ? String(h) : h.toFixed(1));
 
   return (
     <Link
@@ -92,7 +91,7 @@ export function ChildCard({
           <div className="mb-1.5 flex items-center justify-between text-sm">
             <span className="text-g-body">Latihan minggu ini</span>
             <span className="font-bold text-g-navy">
-              {fmtH(practice.executed)} / {fmtH(practice.target)} jam
+              {humanHours(practice.executed, 'id')} dari {humanHours(practice.target, 'id')}
             </span>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-g-line">

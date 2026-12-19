@@ -58,6 +58,10 @@ type Props = {
   onRestLater: () => void;
   onExitStart: () => void;
   finishing?: boolean;
+  /** Screen to open on, e.g. where a saved draft left off. */
+  initialIndex?: number;
+  /** Reports the current screen so a draft can resume there. */
+  onIndexChange?: (index: number) => void;
 };
 
 export function ObservationWizard({
@@ -72,11 +76,20 @@ export function ObservationWizard({
   onRestLater,
   onExitStart,
   finishing,
+  initialIndex = 0,
+  onIndexChange,
 }: Props) {
   const id = language === 'id';
   const steps = useMemo(() => buildSteps(template), [template]);
   const questionTotal = steps.filter((s) => s.kind === 'q').length;
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    Math.max(0, Math.min(initialIndex, steps.length - 1)),
+  );
+
+  useEffect(() => {
+    onIndexChange?.(index);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   useEffect(() => {
     if (!jumpTo) return;

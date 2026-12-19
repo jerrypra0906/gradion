@@ -13,8 +13,8 @@ import { isClinicalOrAdmin } from '@/lib/roles';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ActivityLogEntryBody } from '@/components/dashboard/ActivityLogEntryBody';
-import { getCreatorBadgeClass } from '@/components/dashboard/dashboardBadges';
-import { cn } from '@/lib/utils';
+import { formatLogDate, getCreatorBadgeClass, getCreatorRoleLabel } from '@/components/dashboard/dashboardBadges';
+import { cn, humanHours } from '@/lib/utils';
 import {
   ResponsiveContainer,
   LineChart,
@@ -662,14 +662,10 @@ export function ReportsPageContent() {
                       <div className="min-w-0">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-[#152354]">
-                            {new Date(log.log_date).toLocaleDateString()}
+                            {formatLogDate(log.log_date, language)}
                           </p>
                           <span className="text-xs text-[#152354]/50">
-                            ·{' '}
-                            {(log.duration_hours ?? 3) % 1 === 0
-                              ? (log.duration_hours ?? 3)
-                              : Number((log.duration_hours ?? 3).toFixed(2))}{' '}
-                            h
+                            · {humanHours(log.duration_hours ?? 3, language)}
                           </span>
                           {log.aba_session_id && (
                             <span className="rounded-full border border-[#152354]/15 bg-[#152354]/5 px-2.5 py-0.5 text-xs font-semibold text-[#152354]/70">
@@ -694,7 +690,7 @@ export function ReportsPageContent() {
                                 getCreatorBadgeClass(log.creator_role),
                               )}
                             >
-                              {log.creator_role}
+                              {getCreatorRoleLabel(log.creator_role, language)}
                             </span>
                           )}
                         </p>

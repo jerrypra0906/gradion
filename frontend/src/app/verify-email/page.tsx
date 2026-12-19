@@ -1,11 +1,43 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { MailCheck } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
+import { AuthAlert } from '@/components/auth/AuthAlert';
+
+type Status = 'idle' | 'verifying' | 'success' | 'error';
+
+/** The auth API answers in English; parents only ever see Indonesian here. */
+function verifyErrorText(raw: string): string {
+  const msg = raw.toLowerCase();
+  if (msg.includes('already been used')) {
+    return 'Tautan ini sudah pernah dipakai. Jika email sudah terkonfirmasi, silakan langsung masuk.';
+  }
+  if (msg.includes('expired')) {
+    return 'Tautan konfirmasi sudah kedaluwarsa. Masukkan email Anda di bawah untuk menerima tautan baru.';
+  }
+  return 'Tautan konfirmasi tidak valid. Masukkan email Anda di bawah untuk menerima tautan baru.';
+}
+
+function resendResultText(raw: string): string {
+  if (raw.toLowerCase().includes('already verified')) {
+    return 'Email ini sudah terkonfirmasi. Silakan masuk.';
+  }
+  return 'Jika email ini terdaftar, tautan konfirmasi baru sudah dikirim. Periksa kotak masuk dan folder Spam/Promosi.';
+}
+
+function resendErrorText(raw: string): string {
+  const wait = raw.match(/wait (\d+) minute/i);
+  if (wait) {
+    return `Tunggu ${wait[1]} menit lagi sebelum meminta email konfirmasi baru.`;
+  }
+  return 'Gagal mengirim ulang email konfirmasi. Coba lagi sebentar lagi.';
+}
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -13,111 +45,141 @@ function VerifyEmailContent() {
   const verifyEmail = useAuthStore((state) => state.verifyEmail);
   const resendVerification = useAuthStore((state) => state.resendVerification);
 
-  const [status, setStatus] = useState<'idle' | 'verifying' | 'success' | 'error'>('idle');
-  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState<Status>('idle');
+  const [error, setError] = useState('');
   const [resendEmail, setResendEmail] = useState('');
-  const [resendStatus, setResendStatus] = useState<'idle' | 'loading'>('idle');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendInfo, setResendInfo] = useState('');
+  const [resendError, setResendError] = useState('');
   const token = searchParams.get('token');
+  const started = useRef(false);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || started.current) return;
+    started.current = true;
 
-    const handleVerification = async () => {
+    const run = async () => {
       setStatus('verifying');
       try {
-        const result = await verifyEmail(token);
-        setMessage(result);
+        await verifyEmail(token);
         setStatus('success');
-        setTimeout(() => router.push('/login'), 2000);
-      } catch (error: any) {
+        setTimeout(() => router.push('/login'), 2500);
+      } catch (err: unknown) {
         setStatus('error');
-        setMessage(error.message || 'Verification failed.');
+        setError(verifyErrorText(err instanceof Error ? err.message : ''));
       }
     };
 
-    handleVerification();
+    run();
   }, [token, verifyEmail, router]);
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
-    setResendStatus('loading');
-    setMessage('');
+    setResendLoading(true);
+    setResendInfo('');
+    setResendError('');
     try {
-      const result = await resendVerification(resendEmail);
-      setMessage(result);
-    } catch (error: any) {
-      setMessage(error.message || 'Unable to resend verification email.');
+      const result = await resendVerification(resendEmail.trim());
+      setResendInfo(resendResultText(result));
+    } catch (err: unknown) {
+      setResendError(resendErrorText(err instanceof Error ? err.message : ''));
     } finally {
-      setResendStatus('idle');
+      setResendLoading(false);
     }
   };
 
+  const checkingLink = Boolean(token) && status !== 'error';
+  const title = !token
+    ? 'Cek email Anda'
+    : status === 'success'
+      ? 'Email terkonfirmasi'
+      : status === 'error'
+        ? 'Tautan tidak berhasil'
+        : 'Mengonfirmasi email…';
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-sm space-y-6">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-semibold text-gray-900">Verify your email</h1>
-          <p className="text-sm text-gray-600">
-            We sent you a verification link. Please confirm your email before signing in.
-          </p>
-        </div>
-
-        {status === 'verifying' && (
-          <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded text-sm">
-            Verifying your email...
-          </div>
-        )}
-
-        {message && (
-          <div
-            className={`px-4 py-3 rounded text-sm ${
-              status === 'error'
-                ? 'bg-red-50 border border-red-200 text-red-700'
-                : 'bg-green-50 border border-green-200 text-green-700'
-            }`}
-          >
-            {message}
-          </div>
-        )}
-
+    <AuthPageLayout
+      active="register"
+      mobileHero={false}
+      backHref="/login"
+      sideTitle="Satu langkah lagi,"
+      sideHighlight="cek email Anda"
+      sideDescription="Konfirmasi email supaya akun Anda aman dan bisa dipakai masuk."
+      title={title}
+      subtitle={
+        !token ? (
+          <>
+            Kami sudah mengirim email berjudul <strong>Konfirmasi akun Gradion Anda</strong>.
+            Buka email itu, lalu ketuk tombol <strong>Konfirmasi email saya</strong>.
+          </>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
         {!token && (
+          <div className="flex gap-3 rounded-2xl bg-g-teal-bg p-4 text-sm leading-relaxed text-g-teal-ink">
+            <MailCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+            <p>
+              Email belum masuk? Tunggu 2–3 menit, lalu periksa folder <strong>Spam</strong> atau{' '}
+              <strong>Promosi</strong>. Masih tidak ada? Kirim ulang di bawah ini.
+            </p>
+          </div>
+        )}
+
+        {checkingLink && status !== 'success' && (
+          <AuthAlert variant="info">Sedang mengonfirmasi email Anda…</AuthAlert>
+        )}
+
+        {status === 'success' && (
+          <AuthAlert variant="success">
+            Email berhasil dikonfirmasi. Sekarang Anda bisa masuk.
+            <p className="mt-2 text-sm opacity-90">Mengalihkan ke halaman masuk…</p>
+          </AuthAlert>
+        )}
+
+        {status === 'error' && <AuthAlert variant="error">{error}</AuthAlert>}
+
+        {(!token || status === 'error') && (
           <form onSubmit={handleResend} className="space-y-4">
+            {resendInfo && <AuthAlert variant="success">{resendInfo}</AuthAlert>}
+            {resendError && <AuthAlert variant="error">{resendError}</AuthAlert>}
             <Input
-              label="Email address"
+              variant="brand"
+              label="Alamat email"
               type="email"
               required
               value={resendEmail}
               onChange={(e) => setResendEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="anda@email.com"
+              autoComplete="email"
             />
-            <Button type="submit" className="w-full" disabled={resendStatus === 'loading'}>
-              {resendStatus === 'loading' ? 'Sending...' : 'Resend verification email'}
+            <Button type="submit" variant="brand" className="w-full" disabled={resendLoading}>
+              {resendLoading ? 'Mengirim…' : 'Kirim ulang email konfirmasi'}
             </Button>
           </form>
         )}
 
-        <p className="text-center text-sm text-gray-500">
-          Ready to sign in?{' '}
-          <Link href="/login" className="text-blue-600 hover:text-blue-500">
-            Go to login
+        <p className="text-center text-sm text-gradion-navy/55">
+          {status === 'success' ? 'Tidak dialihkan otomatis?' : 'Sudah mengonfirmasi email?'}{' '}
+          <Link href="/login" className="font-medium text-g-teal-ink hover:text-g-navy">
+            Masuk
           </Link>
         </p>
       </div>
-    </div>
+    </AuthPageLayout>
   );
 }
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-sm text-center">
-          <p className="text-gray-600">Loading...</p>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#FBF7F2] px-4 text-g-navy">
+          Memuat…
         </div>
-      </div>
-    }>
+      }
+    >
       <VerifyEmailContent />
     </Suspense>
   );
 }
-

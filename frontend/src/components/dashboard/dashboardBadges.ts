@@ -53,3 +53,45 @@ export function getRoleBadgeClass(role: string) {
       return NEUTRAL;
   }
 }
+
+/** Log review status as parents read it ("pending" means nothing to them). */
+export function getLogStatusLabel(status: string | undefined, language: string): string {
+  const id = language === 'id';
+  switch (status) {
+    case 'approved':
+      return id ? 'Sudah ditinjau' : 'Reviewed';
+    case 'flagged':
+      return id ? 'Perlu perhatian' : 'Needs attention';
+    case 'pending':
+      return id ? 'Menunggu tinjauan' : 'Awaiting review';
+    default:
+      return status ?? '';
+  }
+}
+
+export function getCreatorRoleLabel(role: string | undefined, language: string): string {
+  const id = language === 'id';
+  switch (role) {
+    case 'parent':
+      return id ? 'Orang tua' : 'Parent';
+    case 'therapist':
+      return id ? 'Terapis' : 'Therapist';
+    case 'consultant':
+      return id ? 'Konsultan' : 'Consultant';
+    case 'admin':
+      return 'Admin';
+    default:
+      return role ?? '';
+  }
+}
+
+/** "2026-12-14" → "14 Des 2026" (id) / "14 Dec 2026" (en). */
+export function formatLogDate(value: string, language: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString(language === 'id' ? 'id-ID' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}

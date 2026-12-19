@@ -19,12 +19,13 @@ import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
 import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
 import { getRoleBadgeClass } from '@/components/dashboard/dashboardBadges';
 import { DashboardTour } from '@/components/dashboard/DashboardTour';
+import { ChildDraftResumeCard, useChildDraftSummary } from '@/components/dashboard/ChildDraftResumeCard';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiClient, Child, Session, ParentLog, ApiResponse } from '@/lib/api';
 import { isClinicalOrAdmin, isClinicalStaff } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
-import { cn } from '@/lib/utils';
+import { cn, humanHours } from '@/lib/utils';
 
 /** Per-child weekly program scores + practice hours, for the dashboard. */
 type AbaDashboardChild = {
@@ -58,11 +59,6 @@ const DAY_LABELS = {
 } as const;
 
 /** "3" not "3.00", but keeps a meaningful fraction like 2.5. */
-function formatHours(h: number) {
-  if (!Number.isFinite(h)) return '0';
-  return h % 1 === 0 ? String(h) : String(Number(h.toFixed(2)));
-}
-
 export function DashboardPageContent() {
   const { user } = useAuthStore();
   const { t, language } = useTranslation();
@@ -72,6 +68,7 @@ export function DashboardPageContent() {
   const [abaSummary, setAbaSummary] = useState<AbaDashboardChild[]>([]);
   const [loading, setLoading] = useState(true);
   const [showTour, setShowTour] = useState(false);
+  const childDraft = useChildDraftSummary(user?.role === 'parent' ? user.id : null);
 
   useEffect(() => {
     if (user) {
@@ -224,16 +221,36 @@ export function DashboardPageContent() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:gap-6">
             <section className="rounded-[22px] bg-g-navy p-5 text-white lg:col-span-3 lg:p-8">
               <h2 className="font-display text-[22px] font-extrabold leading-snug lg:text-[28px]">
-                {id ? 'Siapkan program pertama anak Anda' : "Set up your child's first program"}
+                {childDraft
+                  ? id
+                    ? `Lanjutkan ${childDraft.step === 3 ? 'asesmen awal' : 'data'} ${childDraft.name || 'anak'}`
+                    : `Continue ${childDraft.name || 'your child'}'s ${childDraft.step === 3 ? 'first assessment' : 'profile'}`
+                  : id
+                    ? 'Siapkan program pertama anak Anda'
+                    : "Set up your child's first program"}
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-g-navy-soft">
-                {id
-                  ? 'Kenalkan anak dan jawab asesmen awal. Setelah itu, sesi pertama 5 menit langsung siap. Total ± 8 menit, bisa dicicil.'
-                  : 'Introduce your child and answer the first assessment. Then a 5-minute first session is ready. About 8 minutes in total, and you can pause.'}
+                {childDraft
+                  ? id
+                    ? 'Jawaban Anda sudah tersimpan. Lanjutkan dari pertanyaan terakhir yang Anda isi.'
+                    : 'Your answers are saved. Pick up at the last question you answered.'
+                  : id
+                    ? 'Kenalkan anak dan jawab asesmen awal (± 8 menit, bisa dicicil). Gradion lalu menyusun program latihan pertama untuk Anda.'
+                    : 'Introduce your child and answer the first assessment (about 8 minutes, you can pause). Gradion then builds your first practice program.'}
               </p>
               <Link href="/dashboard/children/new" className="mt-5 block lg:max-w-xs">
                 <Button variant="amber" className="w-full">
-                  {id ? 'Kenalkan anak' : 'Introduce your child'}
+                  {childDraft
+                    ? id
+                      ? childDraft.step === 3
+                        ? 'Lanjutkan asesmen'
+                        : 'Lanjutkan'
+                      : childDraft.step === 3
+                        ? 'Continue assessment'
+                        : 'Continue'
+                    : id
+                      ? 'Kenalkan anak'
+                      : 'Introduce your child'}
                 </Button>
               </Link>
             </section>
@@ -243,31 +260,43 @@ export function DashboardPageContent() {
               </h2>
               <ol className="space-y-2.5">
                 {[
-                  [id ? 'Kenalkan anak' : 'Introduce your child', id ? 'Sekarang · ± 1 menit' : 'Now · about 1 min'],
+                  [id ? 'Kenalkan anak' : 'Introduce your child', id ? '± 1 menit' : 'about 1 min'],
                   [id ? 'Asesmen awal' : 'First assessment', id ? '22 pertanyaan ketuk · ± 6 menit · bisa dicicil' : '22 tap questions · about 6 min · can pause'],
-                  [id ? 'Sesi pertama langsung siap' : 'First session ready', id ? '5 menit, disusun dari jawaban Anda' : '5 minutes, built from your answers'],
-                ].map(([title, sub], i) => (
+                  [
+                    id ? 'Program latihan pertama' : 'First practice program',
+                    id
+                      ? 'Disusun dari jawaban Anda, diperiksa tim klinis · 1–2 hari kerja'
+                      : 'Built from your answers, checked by the clinical team · 1–2 working days',
+                  ],
+                ].map(([title, sub], i) => {
+                  const current = childDraft?.step === 3 ? 1 : 0;
+                  return (
                   <li
                     key={title}
                     className={cn(
                       'flex items-center gap-3 rounded-2xl border bg-white p-4',
-                      i === 0 ? 'border-2 border-g-amber' : 'border-g-line',
+                      i === current ? 'border-2 border-g-amber' : 'border-g-line',
                     )}
                   >
                     <span
                       className={cn(
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-sm font-extrabold',
-                        i === 0 ? 'bg-g-amber text-g-navy' : 'bg-g-gray text-g-gray-ink',
+                        i < current
+                          ? 'bg-g-teal-ink text-white'
+                          : i === current
+                            ? 'bg-g-amber text-g-navy'
+                            : 'bg-g-gray text-g-gray-ink',
                       )}
                     >
-                      {i + 1}
+                      {i < current ? '✓' : i + 1}
                     </span>
                     <div>
                       <p className="font-bold text-g-navy">{title}</p>
                       <p className="text-sm text-g-mut">{sub}</p>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             </section>
           </div>
@@ -275,6 +304,7 @@ export function DashboardPageContent() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
             {/* ---------- main column ---------- */}
             <div className="space-y-4 lg:col-span-2 lg:space-y-6">
+              {isParent && childDraft && <ChildDraftResumeCard draft={childDraft} language={language} />}
               {isParent && todaysChild && (
                 <section className="flex flex-col gap-3 rounded-[22px] bg-g-navy p-5 text-white lg:p-7">
                   <div className="flex items-center justify-between gap-3">
@@ -327,7 +357,7 @@ export function DashboardPageContent() {
                               {row.child_name}
                             </Link>
                             <span className="text-g-mut">
-                              {formatHours(row.hours_executed)} / {row.hours_target} {id ? 'jam' : 'h'} ({pct}%)
+                              {humanHours(row.hours_executed, language)} {id ? 'dari' : 'of'} {humanHours(row.hours_target, language)} ({pct}%)
                             </span>
                           </div>
                         )}
@@ -470,9 +500,13 @@ export function DashboardPageContent() {
                       <Clock className="h-5 w-5 text-g-amber-ink" aria-hidden />
                     </span>
                     <p className="mt-3 font-display text-[24px] font-extrabold leading-none text-g-navy">
-                      {formatHours(totalHoursExecuted)} / {totalHoursTarget} {id ? 'jam' : 'h'}
+                      {humanHours(totalHoursExecuted, language)}
                     </p>
-                    <p className="mt-1.5 text-sm text-g-mut">{id ? 'Latihan minggu ini' : 'Practice this week'}</p>
+                    <p className="mt-1.5 text-sm text-g-mut">
+                      {id
+                        ? `Latihan minggu ini · target ${humanHours(totalHoursTarget, language)}`
+                        : `Practice this week · target ${humanHours(totalHoursTarget, language)}`}
+                    </p>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-g-line">
                       <div
                         className="h-full rounded-full bg-g-teal"

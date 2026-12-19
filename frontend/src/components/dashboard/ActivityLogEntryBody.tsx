@@ -218,7 +218,7 @@ function AbaProgramResultCard({
             </span>
             <span>
               <span className="font-semibold text-red-600">−</span> {stats.incorrect}{' '}
-              {language === 'id' ? 'salah' : 'incorrect'}
+              {language === 'id' ? 'belum bisa' : 'not yet'}
             </span>
             {stats.other > 0 && (
               <span>

@@ -3,6 +3,14 @@ import { prisma } from '../lib/prisma.js';
 import { config } from '../config/env.js';
 import { EmailService } from './email.service.js';
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export class EmailVerificationService {
   private emailService: EmailService;
 
@@ -39,25 +47,41 @@ export class EmailVerificationService {
     const token = await this.createToken(user.id);
     const verifyUrl = `${config.frontendUrl}/verify-email?token=${token}`;
 
+    const hours = config.email.verificationExpiresHours;
+    const name = escapeHtml(user.name.trim());
+
     const html = `
-      <div>
-        <h2>Welcome to Gradion, ${user.name}!</h2>
-        <p>Please confirm your email address by clicking the button below:</p>
-        <p>
-          <a href="${verifyUrl}" style="background-color:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">
-            Verify my email
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #152354;">
+        <h2 style="color: #0E6B62;">Selamat datang di Gradion, ${name}!</h2>
+
+        <p>Terima kasih sudah mendaftar. Satu langkah lagi: konfirmasi alamat email Anda dengan menekan tombol di bawah ini.</p>
+
+        <p style="text-align: center;">
+          <a href="${verifyUrl}"
+             style="background-color: #152354; color: #ffffff; padding: 14px 28px; border-radius: 999px; text-decoration: none; display: inline-block; font-weight: bold; margin: 8px 0;">
+            Konfirmasi email saya
           </a>
         </p>
-        <p>Or copy and paste this link into your browser:</p>
-        <p><a href="${verifyUrl}">${verifyUrl}</a></p>
-        <p>This link will expire in ${config.email.verificationExpiresHours} hour(s).</p>
-        <p>If you did not create an account, you can safely ignore this email.</p>
+
+        <div style="background-color: #E8FAF8; padding: 16px 20px; border-radius: 12px; margin: 20px 0; border-left: 4px solid #2BBFAB;">
+          <p style="margin: 0;">Setelah email dikonfirmasi, kembali ke Gradion lalu masuk dengan email dan kata sandi Anda.</p>
+        </div>
+
+        <p style="color: #5B6478; font-size: 13px;">Tombol tidak bisa ditekan? Salin tautan ini lalu buka di browser:</p>
+        <p style="font-size: 13px; word-break: break-all;"><a href="${verifyUrl}" style="color: #0E6B62;">${verifyUrl}</a></p>
+
+        <p style="color: #5B6478; font-size: 13px;">Tautan ini berlaku selama ${hours} jam.</p>
+
+        <p style="color: #9ca3af; font-size: 11px; margin-top: 28px;">
+          Bukan Anda yang mendaftar? Abaikan saja email ini, akun tidak akan aktif.<br/>
+          Didn't sign up for Gradion? You can safely ignore this email.
+        </p>
       </div>
     `;
 
     await this.emailService.sendEmail({
       to: user.email,
-      subject: 'Confirm your Gradion account',
+      subject: 'Konfirmasi akun Gradion Anda',
       html,
     });
   }
