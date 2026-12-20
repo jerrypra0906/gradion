@@ -26,6 +26,7 @@ import {
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DashboardPageHeader } from '@/components/dashboard/DashboardPageHeader';
 import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
+import { PrivacyConsentSection } from '@/components/dashboard/PrivacyConsentSection';
 import { getRoleBadgeClass } from '@/components/dashboard/dashboardBadges';
 import { Input } from '@/components/ui/Input';
 
@@ -643,6 +644,8 @@ export function ProfilePageContent() {
             </div>
           )}
         </DashboardSectionCard>
+
+        {user.role === 'parent' && <PrivacyConsentSection language={language === 'en' ? 'en' : 'id'} />}
 
         <DashboardSectionCard
           title="Login Biometrik"

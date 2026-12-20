@@ -9,6 +9,7 @@ import { EmailVerificationService } from '../services/emailVerification.service.
 import { PasswordResetService } from '../services/passwordReset.service.js';
 import { RegistrationAttemptService } from '../services/registrationAttempt.service.js';
 import { formatErrorMessage, getUserFacingError, isEmailServiceError } from '../utils/errorResponse.js';
+import { recordConsent } from '../lib/consents.js';
 import { prisma } from '../lib/prisma.js';
 import { provisionNewUserTrialSubscription } from '../lib/subscription.js';
 import bcrypt from 'bcryptjs';
@@ -84,6 +85,9 @@ const registerSchema = z.object({
   role: z.enum(['admin', 'therapist', 'parent']),
   phone_number: z.string().optional(), // Mobile phone number
   referral_code: z.string().optional(), // Referral code used during registration
+  // The Terms of Service + Privacy Policy checkbox; stored as a consent record.
+  accept_terms: z.literal(true, { errorMap: () => ({ message: 'You must accept the Terms of Service and Privacy Policy' }) }),
+  language: z.enum(['id', 'en']).optional(),
 });
 
 const verifyEmailSchema = z.object({
@@ -96,6 +100,9 @@ const resendVerificationSchema = z.object({
 
 const googleLoginSchema = z.object({
   credential: z.string().min(10),
+  // Required only when this Google sign-in creates a new account.
+  accept_terms: z.boolean().optional(),
+  language: z.enum(['id', 'en']).optional(),
 });
 
 const forgotPasswordSchema = z.object({
@@ -167,6 +174,14 @@ export async function authRoutes(
         role: body.role,
         phone_number: body.phone_number,
         referral_code: body.referral_code,
+      });
+      await recordConsent({
+        userId: user.id,
+        kind: 'registration',
+        items: { terms_of_service: true, privacy_policy: true },
+        language: body.language,
+        source: 'email_signup',
+        request,
       });
       await emailVerificationService.sendVerificationEmail({
         id: user.id,
@@ -380,6 +395,16 @@ export async function authRoutes(
       });
 
       if (!user) {
+        // A new account needs the Terms + Privacy agreement first; the client
+        // shows the checkbox and sends the same credential again.
+        if (body.accept_terms !== true) {
+          reply.code(409);
+          return {
+            success: false,
+            code: 'terms_required',
+            error: 'Please accept the Terms of Service and Privacy Policy to create your account.',
+          };
+        }
         user = await prisma.user.create({
           data: {
             name: payload.name ?? 'Google User',
@@ -389,6 +414,14 @@ export async function authRoutes(
             is_email_verified: true,
             google_id: payload.sub,
           },
+        });
+        await recordConsent({
+          userId: user.id,
+          kind: 'registration',
+          items: { terms_of_service: true, privacy_policy: true },
+          language: body.language,
+          source: 'google_signup',
+          request,
         });
         await provisionNewUserTrialSubscription(user.id);
         await userService.ensureReferralCode(user.id);
@@ -509,6 +542,17 @@ export async function authRoutes(
   });
 
   // Get current user
+  // The signed-in user's own consent history (Profile › Privacy).
+  fastify.get('/consents', { preHandler: authenticate }, async (request) => {
+    const userId = (request as AuthenticatedRequest).user!.id;
+    const consents = await prisma.userConsent.findMany({
+      where: { user_id: userId },
+      orderBy: { granted_at: 'desc' },
+      select: { id: true, kind: true, version: true, items: true, source: true, granted_at: true, withdrawn_at: true },
+    });
+    return { success: true, data: { consents } };
+  });
+
   fastify.get('/me', { preHandler: authenticate }, async (request, reply) => {
     const user = (request as AuthenticatedRequest).user;
     if (!user) {

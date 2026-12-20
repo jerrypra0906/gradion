@@ -173,6 +173,8 @@ export function RegisterPageContent() {
         formData.role,
         formData.phone_number,
         formData.referral_code || undefined,
+        agreedToPrivacy,
+        'id',
       );
       setSuccess('Akun berhasil dibuat. Cek email Anda untuk mengonfirmasi akun.');
       setFormData({

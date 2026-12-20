@@ -11,8 +11,8 @@ import {
   Square,
   Trash2,
   Upload,
+  ShieldCheck,
   Video,
-  X,
 } from 'lucide-react';
 import {
   apiClient,
@@ -23,6 +23,7 @@ import {
 } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
+import { PracticeVideoConsentSheet } from '@/components/aba/PracticeVideoConsentSheet';
 
 /**
  * Optional practice video for the program the parent is running: record it
@@ -126,8 +127,6 @@ export function ProgramVideoCapture({
   const [settings, setSettings] = useState<ProgramVideoSettings | null>(null);
   const [videos, setVideos] = useState<Record<string, ProgramVideo>>({});
   const [consentOpen, setConsentOpen] = useState(false);
-  const [consentBusy, setConsentBusy] = useState(false);
-  const [pendingAction, setPendingAction] = useState<'record' | 'upload' | null>(null);
   const [recorder, setRecorder] = useState<RecorderState>('idle');
   const [elapsed, setElapsed] = useState(0);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
@@ -413,42 +412,16 @@ export function ProgramVideoCapture({
     });
   };
 
-  const runAction = (action: 'record' | 'upload') => {
-    if (action === 'record') void startRecording();
-    else fileInputRef.current?.click();
-  };
+  const consented = Boolean(settings?.consented);
 
+  /** Record / upload only after consent — the buttons are disabled until then. */
   const requestAction = (action: 'record' | 'upload') => {
-    if (!settings?.consented) {
-      setPendingAction(action);
+    if (!consented) {
       setConsentOpen(true);
       return;
     }
-    runAction(action);
-  };
-
-  const acceptConsent = async () => {
-    try {
-      setConsentBusy(true);
-      const res = await apiClient.post<ApiResponse<{ consented: boolean; consented_at: string }>>(
-        '/program-videos/consent',
-        {},
-      );
-      if (!res.data.success) throw new Error(res.data.error || 'Failed');
-      setSettings((s) =>
-        s
-          ? { ...s, consented: true, consented_at: res.data.data?.consented_at ?? null }
-          : s,
-      );
-      setConsentOpen(false);
-      const action = pendingAction;
-      setPendingAction(null);
-      if (action) runAction(action);
-    } catch {
-      setError(isId ? 'Persetujuan gagal disimpan. Coba lagi.' : 'Could not save your consent. Please try again.');
-    } finally {
-      setConsentBusy(false);
-    }
+    if (action === 'record') void startRecording();
+    else fileInputRef.current?.click();
   };
 
   const removeVideo = async (video: ProgramVideo) => {
@@ -527,7 +500,7 @@ export function ProgramVideoCapture({
             </span>
             {current.status === 'uploaded' && (
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => requestAction('record')} disabled={busy}>
+                <Button size="sm" variant="outline" onClick={() => requestAction('record')} disabled={busy || !consented}>
                   {isId ? 'Rekam ulang' : 'Record again'}
                 </Button>
                 <button
@@ -543,13 +516,39 @@ export function ProgramVideoCapture({
           </div>
         ) : (
           <div className="mt-3 space-y-2">
+            {!consented && (
+              <div className="rounded-xl border border-[#2BBFAB]/40 bg-[#E8FAF8] p-3">
+                <div className="flex items-start gap-2">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0E6B62]" aria-hidden />
+                  <p className="text-xs leading-relaxed text-[#152354]/80">
+                    {settings?.needs_reconsent
+                      ? isId
+                        ? 'Teks persetujuan video telah diperbarui. Tinjau dan setujui kembali untuk merekam atau mengunggah video.'
+                        : 'The video consent text has been updated. Review and agree again to record or upload videos.'
+                      : isId
+                        ? 'Untuk merekam atau mengunggah video, tinjau dulu bagaimana video digunakan dan berikan persetujuan Anda.'
+                        : 'To record or upload a video, first review how videos are used and give your consent.'}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="brand"
+                  className="mt-2 min-h-[40px] w-full sm:w-auto"
+                  onClick={() => setConsentOpen(true)}
+                  disabled={!settings}
+                >
+                  {isId ? 'Tinjau & beri persetujuan' : 'Review & give consent'}
+                </Button>
+              </div>
+            )}
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button
                 size="sm"
                 variant="brand"
                 className="min-h-[44px] gap-1.5"
                 onClick={() => requestAction('record')}
-                disabled={busy}
+                disabled={busy || !consented}
+                aria-disabled={busy || !consented}
               >
                 <span className="h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden />
                 {isId ? 'Rekam sambil latihan' : 'Record while practicing'}
@@ -559,7 +558,8 @@ export function ProgramVideoCapture({
                 variant="outline"
                 className="min-h-[44px] gap-1.5"
                 onClick={() => requestAction('upload')}
-                disabled={busy}
+                disabled={busy || !consented}
+                aria-disabled={busy || !consented}
               >
                 <Upload className="h-4 w-4" aria-hidden />
                 {isId ? 'Unggah video' : 'Upload a video'}
@@ -652,66 +652,18 @@ export function ProgramVideoCapture({
         </div>
       )}
 
-      {consentOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#152354]/50 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="font-montserrat text-lg font-bold text-[#152354]">
-                {isId ? 'Persetujuan video latihan' : 'Practice video consent'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setConsentOpen(false);
-                  setPendingAction(null);
-                }}
-                className="rounded-lg p-1 text-[#152354]/50 hover:bg-[#E5E8EB]"
-                aria-label={isId ? 'Tutup' : 'Close'}
-              >
-                <X className="h-5 w-5" aria-hidden />
-              </button>
-            </div>
-            <div className="mt-3 space-y-2 text-sm leading-relaxed text-[#152354]/80">
-              {isId ? (
-                <>
-                  <p>Video latihan bersifat opsional. Dengan merekam atau mengunggah video, Anda menyetujui bahwa:</p>
-                  <ul className="list-disc space-y-1 pl-5">
-                    <li>Video (yang dapat menampilkan Anda dan anak Anda) disimpan secara privat dan aman.</li>
-                    <li>Video dianalisis oleh layanan AI pihak ketiga (Google Gemini) dan ditinjau oleh tim klinis Gradion untuk memberi umpan balik.</li>
-                    <li>File video dihapus otomatis 14 hari setelah ditinjau (atau 30 hari jika belum ditinjau). Hasil penilaian dan umpan balik tetap tersimpan.</li>
-                  </ul>
-                  <p>Anda bisa berhenti menggunakan fitur ini kapan saja.</p>
-                </>
-              ) : (
-                <>
-                  <p>Practice videos are optional. By recording or uploading a video, you agree that:</p>
-                  <ul className="list-disc space-y-1 pl-5">
-                    <li>The video (which may show you and your child) is stored privately and securely.</li>
-                    <li>It is analyzed by a third-party AI service (Google Gemini) and reviewed by Gradion&apos;s clinical team to give you feedback.</li>
-                    <li>Video files are deleted automatically 14 days after review (or 30 days if never reviewed). Scores and feedback are kept.</li>
-                  </ul>
-                  <p>You can stop using this feature at any time.</p>
-                </>
-              )}
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setConsentOpen(false);
-                  setPendingAction(null);
-                }}
-                disabled={consentBusy}
-              >
-                {isId ? 'Tidak sekarang' : 'Not now'}
-              </Button>
-              <Button variant="brand" onClick={() => void acceptConsent()} disabled={consentBusy}>
-                {consentBusy ? '…' : isId ? 'Saya setuju' : 'I agree'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PracticeVideoConsentSheet
+        open={consentOpen}
+        language={language}
+        needsReconsent={settings?.needs_reconsent}
+        source="video_capture"
+        onClose={() => setConsentOpen(false)}
+        onSaved={(consent) => {
+          setSettings((prev) => (prev ? { ...prev, ...consent, needs_reconsent: false } : prev));
+          setConsentOpen(false);
+          setError('');
+        }}
+      />
     </>
   );
 }

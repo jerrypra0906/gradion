@@ -89,6 +89,7 @@ async function runTests() {
       email,
       password: 'password123',
       role: 'parent',
+      accept_terms: true,
     });
     if (!result.success) {
       // Registration is rate-limited; treat 429 as a warning (not a functional failure).
@@ -109,6 +110,7 @@ async function runTests() {
       email,
       password: 'password123',
       role: 'parent',
+      accept_terms: true,
     });
     if (!first.success && first.status === 429) {
       results.warnings.push('Registration rate limit hit (429) during duplicate-email test');
@@ -119,6 +121,7 @@ async function runTests() {
       email,
       password: 'password123',
       role: 'parent',
+      accept_terms: true,
     });
     // Some versions return 409 Conflict; others return 400 Bad Request.
     if (!result.success && result.status === 429) {

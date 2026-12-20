@@ -7,8 +7,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Delete practice-video FILES past retention: N days after an admin approved
- * or rejected them, or M days after upload if never reviewed. The database
- * row — AI analysis, admin edits, parent feedback — is kept; only the bytes go.
+ * or rejected them, and in every case M days (30) after upload — the limit
+ * parents are promised in the consent text. The database row — AI analysis,
+ * admin edits, parent feedback — is kept; only the bytes go.
  */
 export async function purgeExpiredProgramVideos(
   now: Date = new Date(),
@@ -23,7 +24,7 @@ export async function purgeExpiredProgramVideos(
       status: { not: 'analyzing' },
       OR: [
         { review_status: { in: ['approved', 'rejected'] }, reviewed_at: { lt: reviewedCutoff } },
-        { review_status: 'pending', created_at: { lt: unreviewedCutoff } },
+        { created_at: { lt: unreviewedCutoff } },
       ],
     },
     select: { id: true, storage_key: true },

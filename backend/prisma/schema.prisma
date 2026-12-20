@@ -10,48 +10,78 @@ datasource db {
 }
 
 model User {
-  id                    Int                      @id @default(autoincrement())
-  name                  String
-  email                 String                   @unique
-  password_hash         String?
-  role                  Role
-  phone_number          String?
-  referral_code         String?                  @unique
-  points                Int                      @default(0)
-  referred_by_code      String? // Referral code used during registration
-  created_at            DateTime                 @default(now())
-  is_email_verified     Boolean                  @default(false)
-  google_id             String?                  @unique
+  id                      Int                         @id @default(autoincrement())
+  name                    String
+  email                   String                      @unique
+  password_hash           String?
+  role                    Role
+  phone_number            String?
+  referral_code           String?                     @unique
+  points                  Int                         @default(0)
+  referred_by_code        String? // Referral code used during registration
+  created_at              DateTime                    @default(now())
+  is_email_verified       Boolean                     @default(false)
+  google_id               String?                     @unique
   /// When the parent agreed to practice-video recording + AI analysis (null = not yet).
-  video_consent_at      DateTime?
-  verificationTokens    EmailVerificationToken[]
-  passwordResetTokens   PasswordResetToken[]
-  children              Child[]                  @relation("ParentChildren")
-  therapistMap          TherapistChild[]
-  therapistInvitations  TherapistInvitation[]    @relation("TherapistInvitations")
-  sessions              Session[]                @relation("UserSessions")
-  parentLogs            ParentLog[]              @relation("ParentLogs")
-  createdLogs           ParentLog[]              @relation("LogCreators")
-  therapistGoals        Goal[]                   @relation("TherapistGoals")
-  subscription          Subscription?
-  aiTokenWallet         AITokenWallet?
-  subscriptionRequests  SubscriptionRequest[]
-  createdPromotionCodes PromotionCode[]          @relation("PromotionCodeCreator")
-  promotionCodeUsages   PromotionCodeUsage[]     @relation("PromotionCodeUser")
-  videoFidelityJobs     VideoFidelityJob[]
-  learningModuleProgress LearningModuleProgress[]
-  abaProgramSessions   ChildAbaProgramSession[]
-  aiTokenUsageLogs     AITokenUsageLog[]
-  masterProgramEdits   AbaMasterProgramEdit[]   @relation("MasterProgramEditor")
-  webauthnCredentials  WebAuthnCredential[]
-  analyticsPageViews   AnalyticsPageView[]
-  analyticsErrors      AnalyticsError[]
-  programVideos        AbaProgramVideo[]           @relation("ProgramVideoUploader")
+  /// Kept in step with the active practice_video row in user_consents.
+  video_consent_at        DateTime?
+  consents                UserConsent[]
+  verificationTokens      EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  children                Child[]                     @relation("ParentChildren")
+  therapistMap            TherapistChild[]
+  therapistInvitations    TherapistInvitation[]       @relation("TherapistInvitations")
+  sessions                Session[]                   @relation("UserSessions")
+  parentLogs              ParentLog[]                 @relation("ParentLogs")
+  createdLogs             ParentLog[]                 @relation("LogCreators")
+  therapistGoals          Goal[]                      @relation("TherapistGoals")
+  subscription            Subscription?
+  aiTokenWallet           AITokenWallet?
+  subscriptionRequests    SubscriptionRequest[]
+  createdPromotionCodes   PromotionCode[]             @relation("PromotionCodeCreator")
+  promotionCodeUsages     PromotionCodeUsage[]        @relation("PromotionCodeUser")
+  videoFidelityJobs       VideoFidelityJob[]
+  learningModuleProgress  LearningModuleProgress[]
+  abaProgramSessions      ChildAbaProgramSession[]
+  aiTokenUsageLogs        AITokenUsageLog[]
+  masterProgramEdits      AbaMasterProgramEdit[]      @relation("MasterProgramEditor")
+  webauthnCredentials     WebAuthnCredential[]
+  analyticsPageViews      AnalyticsPageView[]
+  analyticsErrors         AnalyticsError[]
+  programVideos           AbaProgramVideo[]           @relation("ProgramVideoUploader")
   programVideoReviewEdits AbaProgramVideoReviewEdit[] @relation("ProgramVideoReviewer")
 
   @@index([referral_code])
   @@index([referred_by_code])
   @@map("users")
+}
+
+/// Every consent a user gave (registration terms, practice videos), one row per
+/// agreement, so admins can see exactly what was agreed to, when and how.
+/// A newer row of the same kind supersedes the older one; withdrawn_at marks a
+/// consent the user took back.
+model UserConsent {
+  id           Int       @id @default(autoincrement())
+  user_id      Int
+  /// 'registration' | 'practice_video'
+  kind         String
+  /// Version of the consent text shown (see backend/src/lib/consents.ts).
+  version      String
+  /// Checkbox answers, e.g. { parent_guardian: true, ai_improvement: false }.
+  items        Json?
+  /// Language the text was shown in: 'id' | 'en'.
+  language     String?
+  /// 'email_signup' | 'google_signup' | 'video_capture' | 'profile' | 'migrated'
+  source       String?
+  ip_address   String?
+  user_agent   String?
+  granted_at   DateTime  @default(now())
+  withdrawn_at DateTime?
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, kind])
+  @@map("user_consents")
 }
 
 model LearningModuleProgress {
@@ -72,43 +102,43 @@ model LearningModuleProgress {
 }
 
 model Child {
-  id            Int       @id @default(autoincrement())
-  parent_id     Int
-  name          String
-  birthdate     DateTime?
-  diagnosis     String?
-  monthly_quota Int       @default(12)
-  used_sessions Int       @default(0) // Deprecated: now counts activity logs
-  created_at    DateTime  @default(now())
-  behaviors     String?   @db.Text
-  concerns      String?   @db.Text
-  environment   String?   @db.Text
-  initial_observation Json?
-  initial_assessment_report String? @db.Text
-  initial_assessment_report_id String? @db.Text
+  id                           Int            @id @default(autoincrement())
+  parent_id                    Int
+  name                         String
+  birthdate                    DateTime?
+  diagnosis                    String?
+  monthly_quota                Int            @default(12)
+  used_sessions                Int            @default(0) // Deprecated: now counts activity logs
+  created_at                   DateTime       @default(now())
+  behaviors                    String?        @db.Text
+  concerns                     String?        @db.Text
+  environment                  String?        @db.Text
+  initial_observation          Json?
+  initial_assessment_report    String?        @db.Text
+  initial_assessment_report_id String?        @db.Text
   // AI assessment report admin-review gate (hidden from parents until approved).
-  assessment_review_status AiReviewStatus @default(pending)
-  assessment_reviewed_at   DateTime?
-  assessment_reviewed_by   Int?
+  assessment_review_status     AiReviewStatus @default(pending)
+  assessment_reviewed_at       DateTime?
+  assessment_reviewed_by       Int?
   // Soft delete: parent "delete" hides the child everywhere except admin, where it
   // shows as deactivated and can be reactivated on request.
-  is_active      Boolean   @default(true)
-  deactivated_at DateTime?
-  deactivated_by Int?
+  is_active                    Boolean        @default(true)
+  deactivated_at               DateTime?
+  deactivated_by               Int?
 
-  parent               User                  @relation("ParentChildren", fields: [parent_id], references: [id], onDelete: Cascade)
-  therapistMap         TherapistChild[]
-  therapistInvitations TherapistInvitation[]
-  sessions             Session[]
-  parentLogs           ParentLog[]
-  goals                Goal[]                @relation("ChildGoals")
-  aiReportSummaries    AIReportSummary[]
-  videoFidelityJobs    VideoFidelityJob[]
-  abaProgramWeeks      ChildAbaProgramWeek[]
-  abaAutismCases       AbaAutismCase[]
+  parent                     User                        @relation("ParentChildren", fields: [parent_id], references: [id], onDelete: Cascade)
+  therapistMap               TherapistChild[]
+  therapistInvitations       TherapistInvitation[]
+  sessions                   Session[]
+  parentLogs                 ParentLog[]
+  goals                      Goal[]                      @relation("ChildGoals")
+  aiReportSummaries          AIReportSummary[]
+  videoFidelityJobs          VideoFidelityJob[]
+  abaProgramWeeks            ChildAbaProgramWeek[]
+  abaAutismCases             AbaAutismCase[]
   abaProgramLearningInsights AbaProgramLearningInsight[]
-  aiTokenUsageLogs     AITokenUsageLog[]
-  programVideos        AbaProgramVideo[]
+  aiTokenUsageLogs           AITokenUsageLog[]
+  programVideos              AbaProgramVideo[]
 
   @@map("children")
 }
@@ -140,32 +170,32 @@ enum AbaProgramSessionStatus {
 
 /// Library of reusable ABA programs (master templates) captured from AI generations.
 model AbaMasterProgram {
-  id                        String   @id
-  language                  String   // 'en' | 'id' (kept as String to avoid enum churn)
-  canonical_key             String
-  name                      String
-  domain                    String?
-  rationale                 String?
-  targets                   Json?
+  id                         String   @id
+  language                   String // 'en' | 'id' (kept as String to avoid enum churn)
+  canonical_key              String
+  name                       String
+  domain                     String?
+  rationale                  String?
+  targets                    Json?
   recommended_trials_per_day Int?
-  materials                 Json?
-  data_collection           Json?
-  demo_video_url            String?
+  materials                  Json?
+  data_collection            Json?
+  demo_video_url             String?
   /// How to run the program, step by step ("Langkah") — array of short strings.
-  steps                     Json?
+  steps                      Json?
   /// Prompt hierarchy / how to help — array of short strings.
-  prompts                   Json?
+  prompts                    Json?
   /// Measurable mastery criterion, e.g. "80% independent across 3 consecutive sessions".
-  mastery_criteria          String?
+  mastery_criteria           String?
   /// Admin curation: curated masters are AI exemplars and are never overwritten by generation sync.
-  is_curated                Boolean  @default(false)
-  is_archived               Boolean  @default(false)
+  is_curated                 Boolean  @default(false)
+  is_archived                Boolean  @default(false)
   /// When merged into another master, points at the surviving master's id (sync follows this redirect).
-  merged_into_id            String?
+  merged_into_id             String?
   /// How many generated weekly plans reused this master (feeds prompt ranking).
-  usage_count               Int      @default(0)
-  created_at                DateTime @default(now())
-  updated_at                DateTime @updatedAt
+  usage_count                Int      @default(0)
+  created_at                 DateTime @default(now())
+  updated_at                 DateTime @updatedAt
 
   edits AbaMasterProgramEdit[]
 
@@ -195,32 +225,32 @@ model AbaMasterProgramEdit {
 
 /// One calendar week of parent-led ABA practice, generated from assessment + prior notes.
 model ChildAbaProgramWeek {
-  id         Int                   @id @default(autoincrement())
-  child_id   Int
-  week_start DateTime              @db.Date
-  status     AbaProgramWeekStatus  @default(draft)
+  id                  Int                  @id @default(autoincrement())
+  child_id            Int
+  week_start          DateTime             @db.Date
+  status              AbaProgramWeekStatus @default(draft)
   /// Structured plan: programs, targets, trials, daily guided activities (Sheet1-style), etc.
-  plan_json  Json
+  plan_json           Json
   /// Per-language cache of the plan ({ en: {...}, id: {...} }) so switching
   /// languages after the first translation is instant (no AI call).
-  plan_json_i18n Json?
+  plan_json_i18n      Json?
   /// Optional: therapist-style rows parsed from an uploaded therapy-notes photo (OCR).
-  therapy_notes_json Json?
-  mainstream_goal_met Boolean      @default(false)
+  therapy_notes_json  Json?
+  mainstream_goal_met Boolean              @default(false)
   /// How this program came to exist, e.g. 'auto_progress_gate' when generated
   /// automatically after the practice targets were achieved.
-  generated_by String?
+  generated_by        String?
   // AI weekly-program admin-review gate (hidden from parents until approved).
-  review_status AiReviewStatus     @default(pending)
-  reviewed_at   DateTime?
-  reviewed_by   Int?
-  created_at DateTime              @default(now())
-  updated_at DateTime              @updatedAt
+  review_status       AiReviewStatus       @default(pending)
+  reviewed_at         DateTime?
+  reviewed_by         Int?
+  created_at          DateTime             @default(now())
+  updated_at          DateTime             @updatedAt
 
-  child    Child                   @relation(fields: [child_id], references: [id], onDelete: Cascade)
-  sessions ChildAbaProgramSession[]
+  child            Child                       @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  sessions         ChildAbaProgramSession[]
   learningInsights AbaProgramLearningInsight[]
-  programVideos AbaProgramVideo[]
+  programVideos    AbaProgramVideo[]
 
   @@unique([child_id, week_start])
   @@index([child_id])
@@ -235,7 +265,7 @@ model AbaAutismCase {
   observation_json   Json?
   initial_programs   Json
   plan_snapshot_json Json?
-  source             String   // 'mock' | 'generated'
+  source             String // 'mock' | 'generated'
   child_id           Int?
   language           String   @default("id")
   created_at         DateTime @default(now())
@@ -257,7 +287,7 @@ model AbaProgramLearningInsight {
   insight_json Json
   created_at   DateTime @default(now())
 
-  child Child               @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  child Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
   week  ChildAbaProgramWeek? @relation(fields: [week_id], references: [id], onDelete: SetNull)
 
   @@index([child_id])
@@ -266,22 +296,22 @@ model AbaProgramLearningInsight {
 }
 
 model ChildAbaProgramSession {
-  id              Int                     @id @default(autoincrement())
-  week_id         Int
-  user_id         Int
-  mode            AbaProgramSessionMode
-  status          AbaProgramSessionStatus @default(in_progress)
+  id                  Int                     @id @default(autoincrement())
+  week_id             Int
+  user_id             Int
+  mode                AbaProgramSessionMode
+  status              AbaProgramSessionStatus @default(in_progress)
   /// For upload mode: stored URL (Supabase public URL or /uploads/...).
-  upload_image_url String?
-  upload_mime      String?
-  ocr_parsed_json  Json?
+  upload_image_url    String?
+  upload_mime         String?
+  ocr_parsed_json     Json?
   guided_results_json Json?
-  started_at    DateTime                @default(now())
-  completed_at  DateTime?
+  started_at          DateTime                @default(now())
+  completed_at        DateTime?
 
-  week ChildAbaProgramWeek @relation(fields: [week_id], references: [id], onDelete: Cascade)
-  user User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  parentLog ParentLog?
+  week          ChildAbaProgramWeek @relation(fields: [week_id], references: [id], onDelete: Cascade)
+  user          User                @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  parentLog     ParentLog?
   programVideos AbaProgramVideo[]
 
   @@index([week_id])
@@ -352,10 +382,10 @@ model AbaProgramVideo {
   created_at           DateTime           @default(now())
   updated_at           DateTime           @updatedAt
 
-  child    Child                  @relation(fields: [child_id], references: [id], onDelete: Cascade)
-  week     ChildAbaProgramWeek    @relation(fields: [week_id], references: [id], onDelete: Cascade)
-  session  ChildAbaProgramSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
-  uploader User                   @relation("ProgramVideoUploader", fields: [uploader_id], references: [id], onDelete: Cascade)
+  child       Child                       @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  week        ChildAbaProgramWeek         @relation(fields: [week_id], references: [id], onDelete: Cascade)
+  session     ChildAbaProgramSession      @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  uploader    User                        @relation("ProgramVideoUploader", fields: [uploader_id], references: [id], onDelete: Cascade)
   reviewEdits AbaProgramVideoReviewEdit[]
 
   /// One video per program per practice run (re-recording replaces it).
@@ -370,7 +400,7 @@ model AbaProgramVideo {
 /// AI-vs-admin snapshot written on every video review. Feeds the video AI
 /// calibration examples and the AI/admin agreement metric.
 model AbaProgramVideoReviewEdit {
-  id           Int      @id @default(autoincrement())
+  id           Int            @id @default(autoincrement())
   video_id     Int
   program_id   String
   program_name String
@@ -381,7 +411,7 @@ model AbaProgramVideoReviewEdit {
   admin_json   Json
   /// final_score - ai_score (null when there was no AI score).
   score_delta  Int?
-  created_at   DateTime @default(now())
+  created_at   DateTime       @default(now())
 
   video  AbaProgramVideo @relation(fields: [video_id], references: [id], onDelete: Cascade)
   editor User?           @relation("ProgramVideoReviewer", fields: [editor_id], references: [id], onDelete: SetNull)
@@ -508,7 +538,7 @@ model CMSContent {
   updated_at   DateTime  @updatedAt
 
   /// Language the admin actually wrote this in; the other one is translated.
-  source_lang  String    @default("en")
+  source_lang  String @default("en")
   /// Cached machine translations keyed by language: { id: { title, content_html } }.
   /// Cleared whenever an admin edits the row, so an edit is never served stale.
   content_i18n Json?
@@ -536,17 +566,17 @@ model InitialObservationTemplate {
 /// Admin-managed learning module definition (replaces hardcoded frontend config).
 /// Includes localization, quiz content, prerequisites, and subscription gating.
 model LearningModule {
-  id                Int              @id @default(autoincrement())
-  key               String           @unique // stable identifier used for progress (e.g. "module-1")
-  order             Int              @default(1)
-  is_active         Boolean          @default(true)
-  required_plans    SubscriptionPlan[] @default([]) // empty = accessible to all plans
-  prerequisites     String[]         @default([]) // array of module keys required to unlock
-  youtube_url       String?
-  content_json      Json             // { title: {en,id}, concept:{en,id}, bullets:{en,id} }
-  quiz_json         Json?            // { questions:[{id, question:{en,id}, options:[{id,label:{en,id}}], correctOptionId}] }
-  created_at        DateTime         @default(now())
-  updated_at        DateTime         @updatedAt
+  id             Int                @id @default(autoincrement())
+  key            String             @unique // stable identifier used for progress (e.g. "module-1")
+  order          Int                @default(1)
+  is_active      Boolean            @default(true)
+  required_plans SubscriptionPlan[] @default([]) // empty = accessible to all plans
+  prerequisites  String[]           @default([]) // array of module keys required to unlock
+  youtube_url    String?
+  content_json   Json // { title: {en,id}, concept:{en,id}, bullets:{en,id} }
+  quiz_json      Json? // { questions:[{id, question:{en,id}, options:[{id,label:{en,id}}], correctOptionId}] }
+  created_at     DateTime           @default(now())
+  updated_at     DateTime           @updatedAt
 
   @@index([order])
   @@index([is_active])
@@ -573,9 +603,9 @@ model ParentLog {
   created_at        DateTime  @default(now())
   updated_at        DateTime  @updatedAt
 
-  parent  User  @relation("ParentLogs", fields: [parent_id], references: [id], onDelete: Cascade)
-  creator User  @relation("LogCreators", fields: [creator_id], references: [id], onDelete: Cascade)
-  child   Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  parent     User                    @relation("ParentLogs", fields: [parent_id], references: [id], onDelete: Cascade)
+  creator    User                    @relation("LogCreators", fields: [creator_id], references: [id], onDelete: Cascade)
+  child      Child                   @relation(fields: [child_id], references: [id], onDelete: Cascade)
   abaSession ChildAbaProgramSession? @relation(fields: [aba_session_id], references: [id], onDelete: SetNull)
 
   @@index([child_id, log_date])
@@ -596,8 +626,8 @@ model Goal {
   created_at     DateTime   @default(now())
   updated_at     DateTime   @updatedAt
 
-  child     Child @relation("ChildGoals", fields: [child_id], references: [id], onDelete: Cascade)
-  therapist User  @relation("TherapistGoals", fields: [therapist_id], references: [id], onDelete: Cascade)
+  child             Child              @relation("ChildGoals", fields: [child_id], references: [id], onDelete: Cascade)
+  therapist         User               @relation("TherapistGoals", fields: [therapist_id], references: [id], onDelete: Cascade)
   videoFidelityJobs VideoFidelityJob[]
 
   @@index([child_id])
@@ -613,20 +643,20 @@ enum VideoFidelityStatus {
 }
 
 model VideoFidelityJob {
-  id            Int                  @id @default(autoincrement())
+  id            Int                 @id @default(autoincrement())
   child_id      Int
   user_id       Int
   goal_id       Int?
   storage_path  String
   mime_type     String
   file_size     Int
-  abc_context   String?              @db.Text
-  status        VideoFidelityStatus  @default(pending)
+  abc_context   String?             @db.Text
+  status        VideoFidelityStatus @default(pending)
   result_json   Json?
-  error_message String?              @db.Text
+  error_message String?             @db.Text
   tokens_used   Int?
-  created_at    DateTime             @default(now())
-  updated_at    DateTime             @updatedAt
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @updatedAt
 
   child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)

@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { apiClient, User, Subscription, AITokenWallet, ApiResponse } from '@/lib/api';
+import { apiClient, User, Subscription, AITokenWallet, ApiResponse, UserConsentSummary, UserConsentSummaryEntry } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 
 interface UserWithSubscription extends User {
+  consent_summary?: UserConsentSummary;
   subscription?: Subscription | null;
   aiTokenWallet?: AITokenWallet | null;
   _count?: {
@@ -198,6 +199,9 @@ export default function AdminUsersPage() {
                         Stats
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Consent
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
@@ -327,6 +331,10 @@ export default function AdminUsersPage() {
                             </div>
                           )}
                         </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs">
+                          <ConsentBadge label="Registration" entry={userItem.consent_summary?.registration} />
+                          <ConsentBadge label="Video" entry={userItem.consent_summary?.practice_video} />
+                        </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <Link
                             href={`/dashboard/admin/users/${userItem.id}`}
@@ -373,3 +381,23 @@ export default function AdminUsersPage() {
   );
 }
 
+
+/** One line per consent kind: status pill and date. */
+function ConsentBadge({ label, entry }: { label: string; entry?: UserConsentSummaryEntry | null }) {
+  const date = entry ? new Date(entry.withdrawn_at || entry.granted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const style = !entry
+    ? 'bg-gray-100 text-gray-600'
+    : entry.status === 'active'
+      ? 'bg-green-100 text-green-800'
+      : entry.status === 'withdrawn'
+        ? 'bg-red-100 text-red-800'
+        : 'bg-amber-100 text-amber-800';
+  const text = !entry ? (label === 'Video' ? 'Not given' : 'Not recorded') : entry.status === 'active' ? 'Agreed' : entry.status === 'withdrawn' ? 'Withdrawn' : 'Old version';
+  return (
+    <div className="mb-1 flex items-center gap-1.5">
+      <span className="w-[78px] text-gray-500">{label}</span>
+      <span className={`rounded-full px-2 py-0.5 font-semibold ${style}`}>{text}</span>
+      {date && <span className="text-gray-500">{date}</span>}
+    </div>
+  );
+}
