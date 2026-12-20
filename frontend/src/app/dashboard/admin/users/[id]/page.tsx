@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { apiClient, ApiResponse, getApiErrorMessage, User, Subscription, AITokenWallet } from '@/lib/api';
+import { apiClient, ApiResponse, getApiErrorMessage, User, Subscription, AITokenWallet, UserConsentRecord } from '@/lib/api';
+import { AdminConsentHistory } from '@/components/admin/AdminConsentHistory';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -20,6 +21,8 @@ interface UserWithSubscription extends User {
   has_password?: boolean;
   has_google?: boolean;
   biometric_devices?: number;
+  consents?: UserConsentRecord[];
+  current_consent_versions?: Record<string, string>;
   children?: Array<{ id: number; name: string; created_at: string }>;
   _count?: {
     children: number;
@@ -437,6 +440,13 @@ export default function UserDetailPage() {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="mb-6">
+          <AdminConsentHistory
+            consents={userData.consents ?? []}
+            currentVersions={userData.current_consent_versions}
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

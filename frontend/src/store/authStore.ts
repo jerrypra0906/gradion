@@ -17,11 +17,14 @@ interface AuthState {
     password: string,
     role: 'admin' | 'therapist' | 'parent',
     phone_number: string,
-    referral_code?: string
+    referral_code?: string,
+    acceptTerms?: boolean,
+    language?: 'id' | 'en'
   ) => Promise<string>;
   logout: () => void;
   fetchCurrentUser: () => Promise<void>;
-  loginWithGoogle: (credential: string) => Promise<void>;
+  /** Throws an Error with code 'terms_required' when a new account needs the Terms + Privacy agreement. */
+  loginWithGoogle: (credential: string, options?: { acceptTerms?: boolean; language?: 'id' | 'en' }) => Promise<void>;
   verifyEmail: (token: string) => Promise<string>;
   resendVerification: (email: string) => Promise<string>;
   forgotPassword: (email: string) => Promise<string>;
@@ -71,7 +74,9 @@ export const useAuthStore = create<AuthState>()(
         password: string,
         role: 'admin' | 'therapist' | 'parent',
         phone_number: string,
-        referral_code?: string
+        referral_code?: string,
+        acceptTerms?: boolean,
+        language?: 'id' | 'en'
       ) => {
         try {
           const response = await apiClient.post<ApiResponse<{ message: string }>>('/auth/register', {
@@ -81,6 +86,8 @@ export const useAuthStore = create<AuthState>()(
             role,
             phone_number,
             referral_code,
+            accept_terms: acceptTerms === true,
+            language,
           });
 
           if (response.data.success && response.data.data) {
@@ -116,10 +123,12 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      loginWithGoogle: async (credential: string) => {
+      loginWithGoogle: async (credential: string, options?: { acceptTerms?: boolean; language?: 'id' | 'en' }) => {
         try {
           const response = await apiClient.post<ApiResponse<AuthResponse>>('/auth/google', {
             credential,
+            accept_terms: options?.acceptTerms === true,
+            language: options?.language,
           });
 
           if (response.data.success && response.data.data) {
@@ -135,7 +144,9 @@ export const useAuthStore = create<AuthState>()(
             throw new Error(response.data.error || 'Google login failed');
           }
         } catch (error: any) {
-          throw new Error(error.response?.data?.error || 'Google login failed');
+          const err = new Error(error.response?.data?.error || 'Google login failed') as Error & { code?: string };
+          err.code = error.response?.data?.code;
+          throw err;
         }
       },
 

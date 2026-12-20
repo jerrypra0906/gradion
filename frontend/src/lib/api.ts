@@ -335,11 +335,60 @@ export interface ProgramVideo {
   created_at: string;
 }
 
+export type PracticeVideoConsentItems = {
+  parent_guardian: boolean;
+  own_image_voice: boolean;
+  child_health_share: boolean;
+  ai_improvement: boolean;
+};
+
 export interface ProgramVideoSettings {
   consented: boolean;
   consented_at: string | null;
+  consent_version?: string;
+  consent_items?: PracticeVideoConsentItems | null;
+  /** Agreed to an older consent text; must agree to the new one. */
+  needs_reconsent?: boolean;
   max_file_mb: number;
   max_duration_seconds: number;
+}
+
+/** One stored consent, as admins see it. */
+export interface UserConsentRecord {
+  id: number;
+  kind: 'registration' | 'practice_video' | string;
+  version: string;
+  items: Record<string, boolean> | null;
+  language: string | null;
+  source: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  granted_at: string;
+  withdrawn_at: string | null;
+}
+
+export interface UserConsentSummaryEntry {
+  status: 'active' | 'outdated' | 'withdrawn';
+  version: string;
+  items: Record<string, boolean> | null;
+  granted_at: string;
+  withdrawn_at: string | null;
+}
+
+export interface UserConsentSummary {
+  registration: UserConsentSummaryEntry | null;
+  practice_video: UserConsentSummaryEntry | null;
+}
+
+/** A parent's own stored practice video (Profile › Privacy). */
+export interface MyPracticeVideo {
+  id: number;
+  program_name: string;
+  child_name: string;
+  status: string;
+  created_at: string;
+  duration_seconds: number | null;
+  delete_by: string;
 }
 
 export type ProgramVideoUploadTarget =

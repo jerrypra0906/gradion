@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
+import { CONSENT_VERSIONS } from '../lib/consents.js';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { EmailService } from '../services/email.service.js';
@@ -1463,6 +1464,23 @@ export async function adminRoutes(
           has_password: Boolean(password_hash),
           has_google: Boolean(google_id),
           biometric_devices: user._count.webauthnCredentials,
+          consents: await prisma.userConsent.findMany({
+            where: { user_id: userId },
+            orderBy: { granted_at: 'desc' },
+            select: {
+              id: true,
+              kind: true,
+              version: true,
+              items: true,
+              language: true,
+              source: true,
+              ip_address: true,
+              user_agent: true,
+              granted_at: true,
+              withdrawn_at: true,
+            },
+          }),
+          current_consent_versions: CONSENT_VERSIONS,
         },
       };
     }
@@ -1606,9 +1624,47 @@ export async function adminRoutes(
         filteredUsers = users.filter((u) => u.id === searchId);
       }
 
+      // Latest consent of each kind per user, for the Consent column.
+      const ids = filteredUsers.map((u) => u.id);
+      const consentRows = ids.length
+        ? await prisma.userConsent.findMany({
+            where: { user_id: { in: ids } },
+            orderBy: { granted_at: 'desc' },
+            select: { user_id: true, kind: true, version: true, items: true, granted_at: true, withdrawn_at: true },
+          })
+        : [];
+      const latest = new Map<string, (typeof consentRows)[number]>();
+      for (const row of consentRows) {
+        const key = `${row.user_id}:${row.kind}`;
+        if (!latest.has(key)) latest.set(key, row);
+      }
+      const summarize = (userId: number, kind: 'registration' | 'practice_video') => {
+        const row = latest.get(`${userId}:${kind}`);
+        if (!row) return null;
+        return {
+          status: row.withdrawn_at
+            ? 'withdrawn'
+            : row.version === CONSENT_VERSIONS[kind]
+              ? 'active'
+              : 'outdated',
+          version: row.version,
+          items: row.items,
+          granted_at: row.granted_at,
+          withdrawn_at: row.withdrawn_at,
+        };
+      };
+
       return {
         success: true,
-        data: filteredUsers,
+        // Never ship password hashes or Google ids to the browser.
+        data: filteredUsers.map(({ password_hash: _ph, google_id: _gid, ...u }) => ({
+          ...u,
+          has_password: Boolean(_ph),
+          consent_summary: {
+            registration: summarize(u.id, 'registration'),
+            practice_video: summarize(u.id, 'practice_video'),
+          },
+        })),
         pagination: {
           page: pageNum,
           limit: limitNum,

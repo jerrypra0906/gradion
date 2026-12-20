@@ -24,6 +24,13 @@ import {
   loadProgramGuidance,
   normalizeReport,
 } from '../services/programVideoAnalysis.service.js';
+import {
+  CONSENT_VERSIONS,
+  PRACTICE_VIDEO_REQUIRED,
+  isCurrentConsent,
+  latestActiveConsent,
+  recordConsent,
+} from '../lib/consents.js';
 import { notifyParentOfVideoFeedback } from '../services/reviewNotification.service.js';
 
 /** Base MIME types we accept, with the file extension used for storage. */
@@ -45,6 +52,8 @@ function maxBytes(): number {
 
 const DELETABLE_BY_PARENT = new Set(['awaiting_upload', 'uploaded']);
 const REVIEWABLE = new Set(['analyzed', 'manual_review']);
+/** Not analyzed yet: deleting the video leaves nothing worth keeping. */
+const PRE_ANALYSIS = new Set(['awaiting_upload', 'uploaded', 'queued']);
 
 const initSchema = z.object({
   session_id: z.number().int().positive(),
@@ -90,6 +99,25 @@ function parentVideoDto(v: {
   };
 }
 
+/**
+ * Delete a parent's video file now. Before analysis there is nothing to keep,
+ * so the row goes too; afterwards the analysis, review and feedback stay and
+ * only the bytes are removed.
+ */
+async function deleteParentVideoFile(
+  video: { id: number; status: string; storage_key: string },
+  now: Date,
+): Promise<void> {
+  await deleteObject(video.storage_key);
+  if (PRE_ANALYSIS.has(video.status)) {
+    await prisma.abaProgramVideo.delete({ where: { id: video.id } }).catch(async () => {
+      await prisma.abaProgramVideo.update({ where: { id: video.id }, data: { video_deleted_at: now } });
+    });
+  } else {
+    await prisma.abaProgramVideo.update({ where: { id: video.id }, data: { video_deleted_at: now } });
+  }
+}
+
 export async function programVideosRoutes(fastify: FastifyInstance, _options: FastifyPluginOptions) {
   const staffOrParent = [authenticate, requireRole('parent', 'therapist', 'consultant', 'admin')];
   const adminOnly = [authenticate, requireRole('admin')];
@@ -100,29 +128,172 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
 
   fastify.get('/me', { preHandler: staffOrParent }, async (request) => {
     const user = (request as AuthenticatedRequest).user!;
-    const row = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { video_consent_at: true },
-    });
+    const active = await latestActiveConsent(user.id, 'practice_video');
+    const current = isCurrentConsent(active, 'practice_video');
     return {
       success: true,
       data: {
-        consented: Boolean(row?.video_consent_at),
-        consented_at: row?.video_consent_at ?? null,
+        consented: current,
+        consented_at: current ? active!.granted_at : null,
+        consent_version: CONSENT_VERSIONS.practice_video,
+        consent_items: current ? (active!.items as Record<string, boolean> | null) : null,
+        /** Agreed to an older text: show the new one again. */
+        needs_reconsent: Boolean(active) && !current,
         max_file_mb: config.programVideos.maxFileMb,
         max_duration_seconds: config.programVideos.maxDurationSeconds,
       },
     };
   });
 
-  fastify.post('/consent', { preHandler: staffOrParent }, async (request) => {
+  const consentSchema = z.object({
+    items: z.object({
+      parent_guardian: z.boolean(),
+      own_image_voice: z.boolean(),
+      child_health_share: z.boolean(),
+      ai_improvement: z.boolean().optional(),
+    }),
+    language: z.enum(['id', 'en']).optional(),
+    source: z.enum(['video_capture', 'profile']).optional(),
+  });
+
+  fastify.post('/consent', { preHandler: staffOrParent }, async (request, reply) => {
     const user = (request as AuthenticatedRequest).user!;
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: { video_consent_at: new Date() },
-      select: { video_consent_at: true },
+    const parsed = consentSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      reply.code(400);
+      return { success: false, error: 'Please answer every consent item', code: 'consent_items_required' };
+    }
+    const { items, language, source } = parsed.data;
+    if (PRACTICE_VIDEO_REQUIRED.some((key) => items[key] !== true)) {
+      reply.code(400);
+      return { success: false, error: 'All required consent items must be accepted', code: 'consent_items_required' };
+    }
+    const answers = {
+      parent_guardian: true,
+      own_image_voice: true,
+      child_health_share: true,
+      ai_improvement: items.ai_improvement === true,
+    };
+    const row = await prisma.$transaction(async (tx) => {
+      const created = await recordConsent(
+        {
+          userId: user.id,
+          kind: 'practice_video',
+          items: answers,
+          language,
+          source: source ?? 'video_capture',
+          request,
+        },
+        tx,
+      );
+      await tx.user.update({ where: { id: user.id }, data: { video_consent_at: created.granted_at } });
+      return created;
     });
-    return { success: true, data: { consented: true, consented_at: updated.video_consent_at } };
+    return {
+      success: true,
+      data: {
+        consented: true,
+        consented_at: row.granted_at,
+        consent_version: row.version,
+        consent_items: answers,
+      },
+    };
+  });
+
+  /**
+   * Withdraw practice-video consent: no new recordings or uploads, nothing more
+   * is analyzed, and every stored video file of this parent is deleted. Videos
+   * not yet analyzed are removed entirely; finished analyses and feedback stay.
+   */
+  fastify.post('/consent/withdraw', { preHandler: staffOrParent }, async (request) => {
+    const user = (request as AuthenticatedRequest).user!;
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.userConsent.updateMany({
+        where: { user_id: user.id, kind: 'practice_video', withdrawn_at: null },
+        data: { withdrawn_at: now },
+      }),
+      prisma.user.update({ where: { id: user.id }, data: { video_consent_at: null } }),
+    ]);
+
+    const videos = await prisma.abaProgramVideo.findMany({
+      where: { uploader_id: user.id, video_deleted_at: null },
+      select: { id: true, status: true, storage_key: true },
+    });
+    let deleted = 0;
+    let failed = 0;
+    for (const video of videos) {
+      try {
+        await deleteParentVideoFile(video, now);
+        deleted += 1;
+      } catch (err) {
+        failed += 1;
+        logger.error({ err, videoId: video.id }, 'Failed to delete practice video on consent withdrawal');
+      }
+    }
+    return { success: true, data: { consented: false, videos_deleted: deleted, videos_failed: failed } };
+  });
+
+  /** The parent's own videos whose file is still stored (Profile › Privacy). */
+  fastify.get('/mine', { preHandler: staffOrParent }, async (request) => {
+    const user = (request as AuthenticatedRequest).user!;
+    const videos = await prisma.abaProgramVideo.findMany({
+      where: { uploader_id: user.id, video_deleted_at: null, status: { not: 'awaiting_upload' } },
+      orderBy: { created_at: 'desc' },
+      select: {
+        id: true,
+        program_name: true,
+        status: true,
+        created_at: true,
+        duration_seconds: true,
+        child: { select: { name: true } },
+      },
+      take: 100,
+    });
+    const deleteAfterMs = config.programVideos.unreviewedDays * 24 * 60 * 60 * 1000;
+    return {
+      success: true,
+      data: {
+        videos: videos.map((v) => ({
+          id: v.id,
+          program_name: v.program_name,
+          child_name: v.child.name,
+          status: v.status,
+          created_at: v.created_at,
+          duration_seconds: v.duration_seconds,
+          delete_by: new Date(v.created_at.getTime() + deleteAfterMs),
+        })),
+      },
+    };
+  });
+
+  /** Parent deletes one of their own video files now (Profile › Privacy). */
+  fastify.delete('/:id/file', { preHandler: staffOrParent }, async (request, reply) => {
+    const user = (request as AuthenticatedRequest).user!;
+    const id = parseInt((request.params as any).id, 10);
+    if (Number.isNaN(id)) {
+      reply.code(400);
+      return { success: false, error: 'Invalid video id' };
+    }
+    const video = await prisma.abaProgramVideo.findUnique({
+      where: { id },
+      select: { id: true, uploader_id: true, status: true, storage_key: true, video_deleted_at: true },
+    });
+    if (!video || video.uploader_id !== user.id) {
+      reply.code(404);
+      return { success: false, error: 'Video not found' };
+    }
+    if (video.video_deleted_at) {
+      return { success: true, data: { deleted: true } };
+    }
+    try {
+      await deleteParentVideoFile(video, new Date());
+      return { success: true, data: { deleted: true } };
+    } catch (err) {
+      logger.error({ err, videoId: id }, 'Failed to delete practice video file');
+      reply.code(500);
+      return { success: false, error: 'Could not delete the video. Please try again.' };
+    }
   });
 
   // ---------------------------------------------------------------------------
@@ -159,11 +330,8 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       }
       const body = parsed.data;
 
-      const consent = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { video_consent_at: true },
-      });
-      if (!consent?.video_consent_at) {
+      const consent = await latestActiveConsent(user.id, 'practice_video');
+      if (!isCurrentConsent(consent, 'practice_video')) {
         reply.code(412);
         return { success: false, error: 'Video consent is required first', code: 'consent_required' };
       }
