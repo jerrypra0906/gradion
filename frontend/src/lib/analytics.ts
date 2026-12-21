@@ -1,3 +1,4 @@
+import { addBreadcrumb } from '@/lib/bugReport';
 import { AUTH_TOKEN_KEY } from '@/lib/api';
 
 const SESSION_KEY = 'gradion-analytics-session';
@@ -40,7 +41,7 @@ export function getSessionId(): string {
   }
 }
 
-function deviceLabel(): string {
+export function deviceLabel(): string {
   if (typeof navigator === 'undefined') return 'unknown';
   const ua = navigator.userAgent;
   const os = /iPhone|iPad/i.test(ua)
@@ -127,6 +128,7 @@ function flushCurrent(isExit: boolean, useBeacon = false) {
 export function trackPageView(path: string) {
   if (typeof window === 'undefined') return;
   if (currentPath === path) return;
+  addBreadcrumb({ type: 'nav', path });
 
   if (currentPath) {
     flushCurrent(false);
@@ -183,6 +185,10 @@ export function reportError(input: {
   path?: string;
 }) {
   if (typeof window === 'undefined') return;
+  addBreadcrumb({
+    type: 'error',
+    message: `${input.source}${input.status_code ? ` ${input.status_code}` : ''}: ${input.message}`,
+  });
   try {
     void fetch(`${API_BASE}/analytics/errors`, {
       method: 'POST',

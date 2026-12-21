@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminBugReports } from '@/components/admin/AdminBugReports';
 import { useEffect, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, AdminAnalytics, AnalyticsDetail, ApiResponse } from '@/lib/api';
@@ -847,6 +848,11 @@ export default function AdminAnalyticsPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Bug reports submitted by users */}
+      <div className="mt-6">
+        <AdminBugReports rangeDays={rangeDays} rangeQuery={rangeQuery} />
       </div>
 
       {/* Detail drill-down modal */}

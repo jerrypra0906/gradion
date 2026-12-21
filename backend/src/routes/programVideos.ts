@@ -31,6 +31,7 @@ import {
   latestActiveConsent,
   recordConsent,
 } from '../lib/consents.js';
+import { deletePracticeVideoFile } from '../services/accountClosure.service.js';
 import { notifyParentOfVideoFeedback } from '../services/reviewNotification.service.js';
 
 /** Base MIME types we accept, with the file extension used for storage. */
@@ -52,8 +53,6 @@ function maxBytes(): number {
 
 const DELETABLE_BY_PARENT = new Set(['awaiting_upload', 'uploaded']);
 const REVIEWABLE = new Set(['analyzed', 'manual_review']);
-/** Not analyzed yet: deleting the video leaves nothing worth keeping. */
-const PRE_ANALYSIS = new Set(['awaiting_upload', 'uploaded', 'queued']);
 
 const initSchema = z.object({
   session_id: z.number().int().positive(),
@@ -97,25 +96,6 @@ function parentVideoDto(v: {
     file_size: v.file_size,
     created_at: v.created_at,
   };
-}
-
-/**
- * Delete a parent's video file now. Before analysis there is nothing to keep,
- * so the row goes too; afterwards the analysis, review and feedback stay and
- * only the bytes are removed.
- */
-async function deleteParentVideoFile(
-  video: { id: number; status: string; storage_key: string },
-  now: Date,
-): Promise<void> {
-  await deleteObject(video.storage_key);
-  if (PRE_ANALYSIS.has(video.status)) {
-    await prisma.abaProgramVideo.delete({ where: { id: video.id } }).catch(async () => {
-      await prisma.abaProgramVideo.update({ where: { id: video.id }, data: { video_deleted_at: now } });
-    });
-  } else {
-    await prisma.abaProgramVideo.update({ where: { id: video.id }, data: { video_deleted_at: now } });
-  }
 }
 
 export async function programVideosRoutes(fastify: FastifyInstance, _options: FastifyPluginOptions) {
@@ -224,7 +204,7 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
     let failed = 0;
     for (const video of videos) {
       try {
-        await deleteParentVideoFile(video, now);
+        await deletePracticeVideoFile(video, now);
         deleted += 1;
       } catch (err) {
         failed += 1;
@@ -287,7 +267,7 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       return { success: true, data: { deleted: true } };
     }
     try {
-      await deleteParentVideoFile(video, new Date());
+      await deletePracticeVideoFile(video, new Date());
       return { success: true, data: { deleted: true } };
     } catch (err) {
       logger.error({ err, videoId: id }, 'Failed to delete practice video file');

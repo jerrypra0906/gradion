@@ -26,6 +26,12 @@ model User {
   /// Kept in step with the active practice_video row in user_consents.
   video_consent_at        DateTime?
   consents                UserConsent[]
+  /// Account closed (by the user or an admin): sign-in is blocked and all
+  /// practice videos are deleted. Null = open.
+  closed_at               DateTime?
+  /// Who closed it: the user's own id, or the admin's id.
+  closed_by               Int?
+  bug_reports             BugReport[]
   verificationTokens      EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   children                Child[]                     @relation("ParentChildren")
@@ -986,4 +992,38 @@ model AnalyticsError {
   @@index([fingerprint])
   @@index([user_id])
   @@map("analytics_errors")
+}
+
+/// A problem reported by a user from the floating bug button, with an optional
+/// screenshot (private storage) and the page/device context captured at the time.
+model BugReport {
+  id                    Int       @id @default(autoincrement())
+  user_id               Int?
+  role                  String?
+  /// 'display' | 'not_working' | 'error' | 'video' | 'other'
+  category              String
+  description           String
+  path                  String?
+  page_url              String?
+  session_id            String?
+  device                String?
+  /// Viewport, browser, language, recent navigation / API calls / errors.
+  context               Json?
+  screenshot_key        String?
+  screenshot_backend    String?
+  screenshot_size       Int?
+  screenshot_deleted_at DateTime?
+  /// 'new' | 'in_progress' | 'resolved' | 'wont_fix'
+  status                String    @default("new")
+  admin_note            String?
+  resolved_at           DateTime?
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([created_at])
+  @@index([status])
+  @@index([user_id])
+  @@map("bug_reports")
 }

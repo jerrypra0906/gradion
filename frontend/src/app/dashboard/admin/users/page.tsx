@@ -10,6 +10,7 @@ import Link from 'next/link';
 
 interface UserWithSubscription extends User {
   consent_summary?: UserConsentSummary;
+  closed_at?: string | null;
   subscription?: Subscription | null;
   aiTokenWallet?: AITokenWallet | null;
   _count?: {
@@ -211,7 +212,14 @@ export default function AdminUsersPage() {
                       <tr key={userItem.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div>
-                            <div className="text-sm font-medium text-gray-900">{userItem.name}</div>
+                            <div className="text-sm font-medium text-gray-900">
+                              {userItem.name}
+                              {userItem.closed_at && (
+                                <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+                                  Closed
+                                </span>
+                              )}
+                            </div>
                             <div className="text-sm text-gray-500">{userItem.email}</div>
                           </div>
                         </td>

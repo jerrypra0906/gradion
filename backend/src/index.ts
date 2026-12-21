@@ -34,6 +34,9 @@ import { analyticsRoutes } from './routes/analytics.js';
 import { programVideosRoutes } from './routes/programVideos.js';
 import { startProgramVideoWorker } from './services/programVideoAnalysis.service.js';
 import { purgeExpiredProgramVideos } from './services/programVideoRetention.service.js';
+import { purgeOldBugScreenshots } from './services/bugReport.service.js';
+import { bugReportRoutes } from './routes/bugReports.js';
+import { refreshClosedAccounts } from './services/accountClosure.service.js';
 import { logPrivateMediaConfiguration } from './lib/privateMedia.js';
 import { seedMockAutismCases } from './services/abaAutismCase.service.js';
 import { ensureDefaultInitialObservationTemplate } from './services/initialObservationTemplate.service.js';
@@ -203,6 +206,7 @@ async function buildServer() {
   await server.register(abaProgramRoutes, { prefix: '/api/aba-program' });
   await server.register(analyticsRoutes, { prefix: '/api/analytics' });
   await server.register(programVideosRoutes, { prefix: '/api/program-videos' });
+  await server.register(bugReportRoutes, { prefix: '/api/bug-reports' });
   logPrivateMediaConfiguration();
 
   // Global error handler - sanitize errors in production and standardize responses
@@ -299,10 +303,20 @@ async function start() {
         utcMinute: 0,
         run: () => purgeExpiredProgramVideos().then(() => undefined),
       },
+      // Delete bug-report screenshots older than 90 days (or on closed accounts).
+      {
+        name: 'bug-screenshot-retention',
+        utcHour: wibHourToUtc(2),
+        utcMinute: 15,
+        run: () => purgeOldBugScreenshots().then(() => undefined),
+      },
     ]);
 
     // AI analysis of submitted practice videos (resumes any queued work).
     startProgramVideoWorker();
+
+    // Closed accounts are shut out by the auth middleware from the first request.
+    await refreshClosedAccounts().catch((err) => logger.error({ err }, 'Could not load closed accounts'));
   } catch (err) {
     logger.error(err);
     process.exit(1);

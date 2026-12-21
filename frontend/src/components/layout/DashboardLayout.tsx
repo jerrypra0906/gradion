@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode, useEffect, useState } from 'react';
+import { BugReportButton } from '@/components/feedback/BugReportButton';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/authStore';
@@ -277,6 +278,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           {children}
         </main>
       </div>
+
+      {/* Parents can report a problem from any page (draggable). */}
+      {isParent && <BugReportButton language={id ? 'id' : 'en'} />}
 
       {/* ---------- Mobile bottom tab bar ---------- */}
       {!focusMode && (

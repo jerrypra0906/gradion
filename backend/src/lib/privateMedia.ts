@@ -204,3 +204,38 @@ export function verifyStreamToken(token: string, videoId: number): boolean {
 export function localFilePath(key: string): string {
   return localPath(key);
 }
+
+// --- Small private files (bug-report screenshots) -----------------------------
+
+/** Store a small buffer privately (S3 in production, uploads/.private locally). */
+export async function putPrivateObject(key: string, body: Buffer, contentType: string): Promise<'s3' | 'local'> {
+  if (privateMediaBackend() === 's3') {
+    await getS3Client().send(
+      new PutObjectCommand({
+        Bucket: config.storage.awsS3Bucket!,
+        Key: normalizeKey(key),
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+    return 's3';
+  }
+  const target = localPath(key);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, body);
+  return 'local';
+}
+
+/** Read a small private object fully into memory (for admin-only image views). */
+export async function readPrivateObject(key: string, backend: string): Promise<Buffer> {
+  if (backend === 's3' && config.storage.awsS3Bucket) {
+    const res = await getS3Client().send(
+      new GetObjectCommand({ Bucket: config.storage.awsS3Bucket, Key: normalizeKey(key) }),
+    );
+    if (!res.Body) throw new Error('S3 object body is empty');
+    const chunks: Buffer[] = [];
+    for await (const chunk of res.Body as Readable) chunks.push(Buffer.from(chunk));
+    return Buffer.concat(chunks);
+  }
+  return fs.readFile(localPath(key));
+}

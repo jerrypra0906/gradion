@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ShieldCheck, Trash2, Video } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ShieldCheck, Trash2, Video } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store/authStore';
 import {
   apiClient,
   ApiResponse,
@@ -37,6 +39,26 @@ export function PrivacyConsentSection({ language }: { language: ConsentLang }) {
   const [busy, setBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [closeText, setCloseText] = useState('');
+  const [closing, setClosing] = useState(false);
+  const router = useRouter();
+  const logout = useAuthStore((s) => s.logout);
+  const closeWord = isId ? 'TUTUP' : 'CLOSE';
+
+  const closeAccount = async () => {
+    if (closeText.trim().toUpperCase() !== closeWord) return;
+    setClosing(true);
+    setMessage(null);
+    try {
+      await apiClient.post('/auth/close-account', { confirm: true });
+      logout();
+      router.push('/login?closed=1');
+    } catch {
+      setMessage({ type: 'error', text: isId ? 'Akun gagal ditutup. Coba lagi.' : 'Could not close the account. Try again.' });
+      setClosing(false);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -228,6 +250,60 @@ export function PrivacyConsentSection({ language }: { language: ConsentLang }) {
                 ))}
               </ul>
             )}
+          </div>
+
+          {/* Close account */}
+          <div className="rounded-xl border border-red-200 bg-red-50/40 p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" aria-hidden />
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="font-semibold text-[#152354]">{isId ? 'Tutup akun' : 'Close account'}</div>
+                <p className="mt-0.5 text-[#5B6478]">
+                  {isId
+                    ? 'Anda tidak bisa masuk lagi, dan semua video latihan Anda serta anak Anda langsung dihapus. Untuk menghapus data lain (data anak, catatan aktivitas), hubungi support@gradion.id.'
+                    : "You can no longer sign in, and all practice videos of you and your children are deleted right away. To delete other data (child data, activity logs), contact support@gradion.id."}
+                </p>
+                {!closeOpen ? (
+                  <Button size="sm" variant="outline" className="mt-3 text-red-700" onClick={() => setCloseOpen(true)}>
+                    {isId ? 'Tutup akun saya' : 'Close my account'}
+                  </Button>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <label htmlFor="close-account-confirm" className="block text-[#152354]">
+                      {isId ? `Ketik ${closeWord} untuk mengonfirmasi:` : `Type ${closeWord} to confirm:`}
+                    </label>
+                    <input
+                      id="close-account-confirm"
+                      value={closeText}
+                      onChange={(e) => setCloseText(e.target.value)}
+                      autoComplete="off"
+                      className="h-11 w-full max-w-xs rounded-xl border border-[#DDE2E8] px-3 text-[#152354]"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        className="bg-red-700 text-white hover:bg-red-800"
+                        disabled={closing || closeText.trim().toUpperCase() !== closeWord}
+                        onClick={() => void closeAccount()}
+                      >
+                        {closing ? '…' : isId ? 'Tutup akun sekarang' : 'Close account now'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={closing}
+                        onClick={() => {
+                          setCloseOpen(false);
+                          setCloseText('');
+                        }}
+                      >
+                        {isId ? 'Batal' : 'Cancel'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </DashboardSectionCard>
