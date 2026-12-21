@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'id_ID',
     alternateLocale: ['en_US'],
-    url: 'https://gradion.org',
+    url: 'https://gradion.id',
     siteName: 'Gradion',
   },
   twitter: {
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
       'Pelacakan perkembangan berbasis ABA, kolaborasi klinis, dan sumber daya untuk keluarga di Indonesia.',
   },
   alternates: {
-    canonical: 'https://gradion.org',
+    canonical: 'https://gradion.id',
   },
 };
 

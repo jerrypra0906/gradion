@@ -10,7 +10,7 @@ export async function sitemapRoutes(
   fastify.get('/sitemap.xml', async (_request, reply) => {
     fastify.log.info('Sitemap request received');
     try {
-      const baseUrl = config.frontendUrl || 'https://gradion.org';
+      const baseUrl = config.frontendUrl || 'https://gradion.id';
       const now = new Date().toISOString().split('T')[0];
 
       // Get all published CMS content
