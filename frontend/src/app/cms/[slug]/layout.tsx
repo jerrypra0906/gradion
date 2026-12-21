@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { siteUrl, siteName } from '@/lib/site';
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   title: 'Article',
   description: `${siteName} article — resources about autism, ABA, therapy, and supporting children with ASD.`,
   openGraph: {
@@ -28,6 +28,16 @@ export const metadata: Metadata = {
     follow: true,
   },
 };
+
+/** Each article is its own page: point canonical/og:url at the article URL. */
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+  const url = `${siteUrl}/cms/${encodeURIComponent(params.slug)}`;
+  return {
+    ...baseMetadata,
+    openGraph: { ...baseMetadata.openGraph, url },
+    alternates: { canonical: url },
+  };
+}
 
 export default function CMSArticleLayout({
   children,

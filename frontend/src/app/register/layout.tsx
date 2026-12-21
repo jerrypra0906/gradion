@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     description: `Buat akun ${siteName} gratis untuk memulai.`,
     url: `${siteUrl}/register`,
   },
+  alternates: { canonical: `${siteUrl}/register` },
   robots: {
     index: true,
     follow: true,

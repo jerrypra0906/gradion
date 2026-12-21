@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     description: `Browse guides and resources on ${siteName}.`,
     url: `${siteUrl}/cms`,
   },
+  alternates: { canonical: `${siteUrl}/cms` },
   robots: {
     index: true,
     follow: true,

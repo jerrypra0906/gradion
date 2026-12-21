@@ -162,7 +162,7 @@ export default function AdminSendEmailPage() {
       <div className="px-4 py-6 sm:px-0">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Send Email</h1>
-          <p className="mt-2 text-gray-600">Send emails to registered users using your configured domain (e.g. @gradion.org)</p>
+          <p className="mt-2 text-gray-600">Send emails to registered users using your configured domain (e.g. @gradion.id)</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">

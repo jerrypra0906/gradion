@@ -98,13 +98,8 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-  alternates: {
-    canonical: siteUrl,
-    languages: {
-      'en-US': siteUrl,
-      'id-ID': `${siteUrl}/id`,
-    },
-  },
+  // No site-wide canonical: each public page declares its own. A root-level
+  // canonical would tell search engines every page is a copy of the homepage.
   verification: {
     // Add your verification codes here when available from:
     // - Google Search Console: https://search.google.com/search-console

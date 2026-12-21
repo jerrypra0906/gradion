@@ -18,4 +18,4 @@ Disallow: /api/
 Disallow: /_next/
 Disallow: /admin/
 
-Sitemap: https://gradion.org/sitemap.xml
+Sitemap: https://gradion.id/sitemap.xml
