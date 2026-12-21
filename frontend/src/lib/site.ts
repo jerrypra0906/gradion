@@ -1,6 +1,6 @@
 /** Public branding and URLs for Gradion (see docs/PRD Gradion.docx). */
 
-export const defaultSiteUrl = 'https://gradion.org';
+export const defaultSiteUrl = 'https://gradion.id';
 
 export const siteUrl =
   (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_SITE_URL) || defaultSiteUrl;
