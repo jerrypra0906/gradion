@@ -102,6 +102,7 @@ export async function sendWeeklyProgramReminders(slot: ReminderSlot): Promise<{ 
     const children = await prisma.child.findMany({
       where: {
         is_active: true,
+        parent: { closed_at: null },
         abaProgramWeeks: { some: { review_status: 'approved' } },
       },
       select: {

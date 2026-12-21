@@ -88,8 +88,8 @@ export default function ContactPage() {
       icon: Mail,
       title: 'Email',
       body: (
-        <a href="mailto:support@gradion.org" className="font-bold text-g-teal-ink underline underline-offset-2">
-          support@gradion.org
+        <a href="mailto:support@gradion.id" className="font-bold text-g-teal-ink underline underline-offset-2">
+          support@gradion.id
         </a>
       ),
     },

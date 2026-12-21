@@ -24,12 +24,18 @@ export function LoginPageContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [closedNotice, setClosedNotice] = useState(false);
   const [loading, setLoading] = useState(false);
   const [biometricReady, setBiometricReady] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
 
   // Only offer biometrics when the device actually has it (Face ID / Touch ID /
   // fingerprint / Windows Hello) — otherwise the button would always fail.
+  // Arriving right after closing an account from Profil › Privasi.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('closed') === '1') setClosedNotice(true);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -54,7 +60,7 @@ export function LoginPageContent() {
       router.push('/dashboard');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed';
-      setError(message);
+      setError(closedAccountText(message));
     } finally {
       setLoading(false);
     }
@@ -70,7 +76,7 @@ export function LoginPageContent() {
       rememberBiometricEmail(result.user.email);
       router.push('/dashboard');
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login biometrik gagal');
+      setError(closedAccountText(err instanceof Error ? err.message : 'Login biometrik gagal'));
     } finally {
       setBiometricLoading(false);
     }
@@ -90,6 +96,11 @@ export function LoginPageContent() {
       }
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
+        {closedNotice && !error && (
+          <AuthAlert variant="info">
+            Akun Anda sudah ditutup dan semua video latihan telah dihapus. Terima kasih telah menggunakan Gradion.
+          </AuthAlert>
+        )}
         {error && <AuthAlert variant="error">{error}</AuthAlert>}
 
         {/* Design A1: Google first — most parents sign in with it. */}
@@ -159,4 +170,11 @@ export function LoginPageContent() {
       </form>
     </AuthPageLayout>
   );
+}
+
+/** Closed accounts get a clear Indonesian message; other errors pass through. */
+export function closedAccountText(message: string): string {
+  return /account has been closed/i.test(message)
+    ? 'Akun ini sudah ditutup. Hubungi support@gradion.id jika ingin membukanya kembali.'
+    : message;
 }

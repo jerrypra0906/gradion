@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import { addBreadcrumb } from '@/lib/bugReport';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
@@ -11,6 +12,18 @@ export function getAuthToken(): string | null {
   return (
     localStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(LEGACY_AUTH_TOKEN_KEY)
   );
+}
+
+/** Keep a short trail of API calls so bug reports show what led up to them. */
+function trailApiCall(config: { method?: string; url?: string; _startedAt?: number } & object, status: number | null) {
+  const started = (config as { _startedAt?: number })._startedAt;
+  addBreadcrumb({
+    type: 'api',
+    method: (config.method || 'get').toUpperCase(),
+    url: config.url || '',
+    status,
+    ms: started ? Date.now() - started : null,
+  });
 }
 
 export const apiClient = axios.create({
@@ -33,6 +46,7 @@ apiClient.interceptors.request.use(
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type'];
     }
+    (config as typeof config & { _startedAt?: number })._startedAt = Date.now();
     // Log request details for debugging
     console.log('[API Request]', {
       method: config.method?.toUpperCase(),
@@ -53,6 +67,7 @@ apiClient.interceptors.request.use(
 // Response interceptor for handling errors
 apiClient.interceptors.response.use(
   (response) => {
+    trailApiCall(response.config, response.status);
     console.log('[API Response]', {
       method: response.config.method?.toUpperCase(),
       url: response.config.url,
@@ -62,6 +77,7 @@ apiClient.interceptors.response.use(
     return response;
   },
   (error: AxiosError) => {
+    if (error.config) trailApiCall(error.config, error.response?.status ?? null);
     console.error('[API Response Error]', {
       method: error.config?.method?.toUpperCase(),
       url: error.config?.url,

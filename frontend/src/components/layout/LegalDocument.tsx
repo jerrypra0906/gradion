@@ -60,8 +60,8 @@ export function LegalDocument({
   const summary =
     active === 'privacy'
       ? id
-        ? 'Data Ayah Bunda dan anak hanya dipakai untuk menjalankan layanan Gradion, tidak dijual, dan bisa dihapus kapan saja.'
-        : "Your and your child's data is only used to run Gradion, is never sold, and can be deleted any time."
+        ? 'Data Ayah Bunda dan anak hanya dipakai untuk menjalankan layanan Gradion, termasuk analisis AI yang diperiksa tim klinis, tidak pernah dijual, dan bisa dihapus kapan saja. Video latihan bersifat opsional, butuh persetujuan Anda, dan terhapus otomatis paling lambat 30 hari.'
+        : "Your and your child's data is only used to run Gradion, including AI analysis reviewed by our clinical team. It is never sold and can be deleted any time. Practice videos are optional, need your consent, and are deleted automatically within 30 days."
       : id
         ? 'Gradion mendampingi, bukan menggantikan, terapis atau dokter. Anda tetap memegang keputusan untuk anak Anda.'
         : 'Gradion supports, and does not replace, a therapist or doctor. Decisions about your child stay with you.';

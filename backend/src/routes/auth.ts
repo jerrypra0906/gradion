@@ -10,6 +10,7 @@ import { PasswordResetService } from '../services/passwordReset.service.js';
 import { RegistrationAttemptService } from '../services/registrationAttempt.service.js';
 import { formatErrorMessage, getUserFacingError, isEmailServiceError } from '../utils/errorResponse.js';
 import { recordConsent } from '../lib/consents.js';
+import { closeAccount } from '../services/accountClosure.service.js';
 import { prisma } from '../lib/prisma.js';
 import { provisionNewUserTrialSubscription } from '../lib/subscription.js';
 import bcrypt from 'bcryptjs';
@@ -240,6 +241,15 @@ export async function authRoutes(
         };
       }
 
+      if (user.closed_at) {
+        reply.code(403);
+        return {
+          success: false,
+          code: 'account_closed',
+          error: 'This account has been closed. Contact support@gradion.id to reopen it.',
+        };
+      }
+
       if (!user.password_hash) {
         reply.code(400);
         return {
@@ -426,6 +436,14 @@ export async function authRoutes(
         await provisionNewUserTrialSubscription(user.id);
         await userService.ensureReferralCode(user.id);
       } else {
+        if (user.closed_at) {
+          reply.code(403);
+          return {
+          success: false,
+          code: 'account_closed',
+          error: 'This account has been closed. Contact support@gradion.id to reopen it.',
+        };
+        }
         const updates: Record<string, unknown> = {};
         if (!user.google_id) {
           updates.google_id = payload.sub;
@@ -542,6 +560,23 @@ export async function authRoutes(
   });
 
   // Get current user
+  // Close your own account: sign-in stops and every practice video of the
+  // account and its children is deleted right away.
+  fastify.post('/close-account', { preHandler: authenticate }, async (request, reply) => {
+    const me = (request as AuthenticatedRequest).user!;
+    const body = z.object({ confirm: z.literal(true) }).safeParse(request.body || {});
+    if (!body.success) {
+      reply.code(400);
+      return { success: false, error: 'Please confirm that you want to close your account.' };
+    }
+    if (me.role === 'admin') {
+      reply.code(400);
+      return { success: false, error: 'Admin accounts are closed by another admin.' };
+    }
+    const result = await closeAccount(me.id, me.id);
+    return { success: true, data: { closed: true, ...result } };
+  });
+
   // The signed-in user's own consent history (Profile › Privacy).
   fastify.get('/consents', { preHandler: authenticate }, async (request) => {
     const userId = (request as AuthenticatedRequest).user!.id;
@@ -653,6 +688,14 @@ export async function authRoutes(
     if (!user) {
       reply.code(401);
       return { success: false, error: 'Account not found' };
+    }
+    if (user.closed_at) {
+      reply.code(403);
+      return {
+          success: false,
+          code: 'account_closed',
+          error: 'This account has been closed. Contact support@gradion.id to reopen it.',
+        };
     }
     if (!user.is_email_verified) {
       reply.code(403);

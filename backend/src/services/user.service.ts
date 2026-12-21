@@ -145,6 +145,7 @@ export class UserService {
         points: true,
         created_at: true,
         is_email_verified: true,
+        closed_at: true,
       },
     });
   }

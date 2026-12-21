@@ -1,8 +1,9 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { CONSENT_VERSIONS } from '../lib/consents.js';
+import { closeAccount, reopenAccount } from '../services/accountClosure.service.js';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole } from '../middleware/auth.js';
+import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { EmailService } from '../services/email.service.js';
 import { formatErrorMessage, getUserFacingError } from '../utils/errorResponse.js';
 import { Prisma, SubscriptionPlan } from '@prisma/client';
@@ -18,6 +19,14 @@ import {
 } from '../services/abaMasterProgram.service.js';
 import { healWeekPlans } from './abaProgram.js';
 import { getEngagementReport, getErrorReport } from '../services/analytics.service.js';
+import {
+  BUG_STATUSES,
+  BugStatus,
+  getBugReport,
+  listBugReports,
+  updateBugReport,
+} from '../services/bugReport.service.js';
+import { readPrivateObject } from '../lib/privateMedia.js';
 import { UserService } from '../services/user.service.js';
 import { notifyParentOfApprovedContent } from '../services/reviewNotification.service.js';
 import { countTrialTokens } from '../services/abaProgramProgress.service.js';
@@ -1052,6 +1061,88 @@ export async function adminRoutes(
     }
   );
 
+  // Bug reports submitted by users (admin only)
+  fastify.get(
+    '/bug-reports',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request) => {
+      const range = parseAnalyticsRange(request.query);
+      const q = (request.query || {}) as { days?: string; status?: string };
+      const days = Math.min(365, Math.max(1, parseInt(String(q.days || '30'), 10) || 30));
+      const since = range ? range.from : new Date(Date.now() - days * 86400000);
+      const status = (BUG_STATUSES as readonly string[]).includes(String(q.status)) ? (q.status as BugStatus) : undefined;
+      const data = await listBugReports({ since, until: range?.to, status });
+      return { success: true, data };
+    }
+  );
+
+  fastify.get(
+    '/bug-reports/:id',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const id = parseInt((request.params as { id: string }).id, 10);
+      const report = Number.isFinite(id) ? await getBugReport(id) : null;
+      if (!report) {
+        reply.code(404);
+        return { success: false, error: 'Bug report not found' };
+      }
+      return { success: true, data: report };
+    }
+  );
+
+  // Screenshot bytes; private storage, never a public URL.
+  fastify.get(
+    '/bug-reports/:id/screenshot',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const id = parseInt((request.params as { id: string }).id, 10);
+      const row = Number.isFinite(id)
+        ? await prisma.bugReport.findUnique({
+            where: { id },
+            select: { screenshot_key: true, screenshot_backend: true, screenshot_deleted_at: true },
+          })
+        : null;
+      if (!row?.screenshot_key || row.screenshot_deleted_at) {
+        reply.code(404);
+        return { success: false, error: 'No screenshot' };
+      }
+      try {
+        const buf = await readPrivateObject(row.screenshot_key, row.screenshot_backend || 'local');
+        const ext = row.screenshot_key.split('.').pop();
+        const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+        reply.header('Content-Type', type).header('Cache-Control', 'private, no-store');
+        return reply.send(buf);
+      } catch {
+        reply.code(404);
+        return { success: false, error: 'Screenshot not available' };
+      }
+    }
+  );
+
+  fastify.patch(
+    '/bug-reports/:id',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const id = parseInt((request.params as { id: string }).id, 10);
+      const parsed = z
+        .object({
+          status: z.enum(BUG_STATUSES).optional(),
+          admin_note: z.string().max(4000).nullable().optional(),
+        })
+        .safeParse(request.body);
+      if (!Number.isFinite(id) || !parsed.success) {
+        reply.code(400);
+        return { success: false, error: 'Invalid update' };
+      }
+      const updated = await updateBugReport(id, parsed.data);
+      if (!updated) {
+        reply.code(404);
+        return { success: false, error: 'Bug report not found' };
+      }
+      return { success: true, data: updated };
+    }
+  );
+
   // Get dashboard analytics (admin only)
   fastify.get(
     '/analytics',
@@ -1429,6 +1520,8 @@ export async function adminRoutes(
           points: true,
           created_at: true,
           is_email_verified: true,
+          closed_at: true,
+          closed_by: true,
           password_hash: true,
           google_id: true,
           subscription: true,
@@ -1483,6 +1576,54 @@ export async function adminRoutes(
           current_consent_versions: CONSENT_VERSIONS,
         },
       };
+    }
+  );
+
+  // Close an account: blocks sign-in and deletes every practice video of the
+  // account and its children. Reopening restores sign-in only.
+  fastify.post(
+    '/users/:id/close',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const userId = parseInt((request.params as { id: string }).id, 10);
+      const adminId = (request as AuthenticatedRequest).user!.id;
+      if (Number.isNaN(userId)) {
+        reply.code(400);
+        return { success: false, error: 'Invalid user id' };
+      }
+      if (userId === adminId) {
+        reply.code(400);
+        return { success: false, error: 'You cannot close your own admin account here.' };
+      }
+      const target = await prisma.user.findUnique({ where: { id: userId }, select: { closed_at: true } });
+      if (!target) {
+        reply.code(404);
+        return { success: false, error: 'User not found' };
+      }
+      if (target.closed_at) {
+        return { success: true, data: { already_closed: true, videos_deleted: 0, videos_failed: 0 } };
+      }
+      const result = await closeAccount(userId, adminId);
+      return { success: true, data: result };
+    }
+  );
+
+  fastify.post(
+    '/users/:id/reopen',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const userId = parseInt((request.params as { id: string }).id, 10);
+      if (Number.isNaN(userId)) {
+        reply.code(400);
+        return { success: false, error: 'Invalid user id' };
+      }
+      const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+      if (!target) {
+        reply.code(404);
+        return { success: false, error: 'User not found' };
+      }
+      await reopenAccount(userId);
+      return { success: true, data: { reopened: true } };
     }
   );
 
@@ -1701,7 +1842,7 @@ export async function adminRoutes(
         if (typeof body.to === 'string') {
           if (body.to === 'all') {
             const allUsers = await prisma.user.findMany({
-              where: { is_email_verified: true },
+              where: { is_email_verified: true, closed_at: null },
               select: { email: true },
             });
             recipients = allUsers.map((u) => u.email);
@@ -1711,6 +1852,7 @@ export async function adminRoutes(
               where: {
                 role,
                 is_email_verified: true,
+                closed_at: null,
               },
               select: { email: true },
             });
@@ -1730,6 +1872,7 @@ export async function adminRoutes(
             where: {
               id: { in: body.user_ids },
               is_email_verified: true,
+              closed_at: null,
             },
             select: { email: true },
           });

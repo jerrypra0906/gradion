@@ -61,7 +61,9 @@ export function GoogleAuthButton({
         setError(null);
         return;
       }
-      setError(err.message || 'Google sign-in failed.');
+      setError(/account has been closed/i.test(err?.message || '')
+        ? 'Akun ini sudah ditutup. Hubungi support@gradion.id jika ingin membukanya kembali.'
+        : err.message || 'Google sign-in failed.');
     }
   };
 

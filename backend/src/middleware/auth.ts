@@ -2,6 +2,7 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { logger } from '../utils/logger.js';
+import { isAccountClosed } from '../services/accountClosure.service.js';
 
 export interface AuthUser {
   id: number;
@@ -28,6 +29,10 @@ export async function authenticate(
 
     const token = authHeader.substring(7);
     const decoded = jwt.verify(token, config.auth.jwtSecret) as AuthUser;
+    if (isAccountClosed(decoded.id)) {
+      reply.code(401).send({ error: 'This account has been closed', code: 'account_closed' });
+      return;
+    }
 
     (request as AuthenticatedRequest).user = decoded;
   } catch {

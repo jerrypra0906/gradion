@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, getApiErrorMessage, User, Subscription, AITokenWallet, UserConsentRecord } from '@/lib/api';
 import { AdminConsentHistory } from '@/components/admin/AdminConsentHistory';
+import { AdminAccountStatus } from '@/components/admin/AdminAccountStatus';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -22,6 +23,8 @@ interface UserWithSubscription extends User {
   has_google?: boolean;
   biometric_devices?: number;
   consents?: UserConsentRecord[];
+  closed_at?: string | null;
+  closed_by?: number | null;
   current_consent_versions?: Record<string, string>;
   children?: Array<{ id: number; name: string; created_at: string }>;
   _count?: {
@@ -440,6 +443,16 @@ export default function UserDetailPage() {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="mb-6">
+          <AdminAccountStatus
+            userId={userData.id}
+            closedAt={userData.closed_at}
+            closedBy={userData.closed_by}
+            isSelf={user?.id === userData.id}
+            onChanged={() => void fetchUser()}
+          />
         </div>
 
         <div className="mb-6">

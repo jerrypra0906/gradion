@@ -8,7 +8,7 @@ export const siteUrl =
 export const siteName = process.env.NEXT_PUBLIC_APP_NAME || 'Gradion';
 
 /** Support contact shown in marketing / legal pages */
-export const supportEmail = 'support@gradion.org';
+export const supportEmail = 'support@gradion.id';
 
 /** Former product name — SEO / structured data only */
 export const legacyAlternateName = 'Langkah Kecil';

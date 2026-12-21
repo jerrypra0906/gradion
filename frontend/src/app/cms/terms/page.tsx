@@ -200,8 +200,8 @@ const DEFAULT_CONTENT_HTML = `
   <h2 class="text-2xl font-semibold text-gray-900 mt-8 mb-4">15. Contact Information</h2>
   <p>
     If you have any questions about these Terms of Service, please contact us at
-    <a href="mailto:support@gradion.org" class="text-blue-600 hover:text-blue-500 font-medium">
-      support@gradion.org
+    <a href="mailto:support@gradion.id" class="text-blue-600 hover:text-blue-500 font-medium">
+      support@gradion.id
     </a>.
   </p>
 </section>
