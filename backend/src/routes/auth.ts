@@ -87,7 +87,7 @@ const registerSchema = z.object({
   phone_number: z.string().optional(), // Mobile phone number
   referral_code: z.string().optional(), // Referral code used during registration
   // The Terms of Service + Privacy Policy checkbox; stored as a consent record.
-  accept_terms: z.literal(true, { errorMap: () => ({ message: 'You must accept the Terms of Service and Privacy Policy' }) }),
+  accept_terms: z.literal(true, { error: 'You must accept the Terms of Service and Privacy Policy' }),
   language: z.enum(['id', 'en']).optional(),
 });
 

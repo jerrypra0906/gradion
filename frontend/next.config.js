@@ -1,7 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  swcMinify: true,
   // Only use standalone output for Docker builds, not for Vercel
   ...(process.env.DOCKER_BUILD === 'true' && { output: 'standalone' }),
   images: {

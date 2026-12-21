@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -116,6 +116,9 @@ async function buildServer() {
       }
     },
     credentials: config.corsCredentials,
+    // @fastify/cors v10+ narrowed the default to GET,HEAD,POST; keep the
+    // methods the API actually uses allowed for cross-origin preflights.
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE'],
   });
 
   // Rate limiting - more lenient in development
@@ -210,7 +213,7 @@ async function buildServer() {
   logPrivateMediaConfiguration();
 
   // Global error handler - sanitize errors in production and standardize responses
-  server.setErrorHandler((error, request, reply) => {
+  server.setErrorHandler<FastifyError>((error, request, reply) => {
     const isProduction = config.nodeEnv === 'production';
 
     // Log full error details server-side

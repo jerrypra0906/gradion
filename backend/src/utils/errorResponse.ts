@@ -22,7 +22,7 @@ const SAFE_USER_FACING_PATTERNS = [
 
 export function getUserFacingError(error: unknown, fallback: string): string {
   if (error instanceof ZodError) {
-    return error.errors
+    return error.issues
       .map((issue) => {
         const field = issue.path.length ? issue.path.join('.') : 'input';
         return `${field}: ${issue.message}`;

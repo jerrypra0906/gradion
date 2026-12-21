@@ -12,7 +12,7 @@ const submitSchema = z.object({
   page_url: z.string().max(1000).optional().nullable(),
   session_id: z.string().max(100).optional().nullable(),
   device: z.string().max(100).optional().nullable(),
-  context: z.record(z.unknown()).optional().nullable(),
+  context: z.record(z.string(), z.unknown()).optional().nullable(),
   // data:image/jpeg;base64,… — size is checked after decoding.
   screenshot: z.string().max(3_600_000).optional().nullable(),
 });

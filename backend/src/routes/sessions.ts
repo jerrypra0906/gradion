@@ -48,7 +48,7 @@ export async function sessionsRoutes(
           return {
             success: false,
             error: error instanceof z.ZodError 
-              ? `Validation error: ${error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`
+              ? `Validation error: ${error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`
               : 'Invalid request data',
           };
         }
