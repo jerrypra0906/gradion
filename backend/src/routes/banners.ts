@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { BannerAudience, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole } from '../middleware/auth.js';
+import { authenticate, requirePage } from '../middleware/auth.js';
 import { formatErrorMessage } from '../utils/errorResponse.js';
 
 const bannerAudienceEnum = z.nativeEnum(BannerAudience);
@@ -84,7 +84,7 @@ export async function bannersRoutes(
   // Admin list
   fastify.get(
     '/admin',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('banners')] },
     async (request) => {
       const query = adminListQuerySchema.parse(request.query);
       const where: Prisma.BannerWhereInput = {};
@@ -112,7 +112,7 @@ export async function bannersRoutes(
   // Admin get single
   fastify.get(
     '/admin/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('banners')] },
     async (request, reply) => {
       const { id } = adminGetParamsSchema.parse(request.params);
       const banner = await prisma.banner.findUnique({ where: { id } });
@@ -147,7 +147,7 @@ export async function bannersRoutes(
   // Create banner (admin)
   fastify.post(
     '/',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('banners')] },
     async (request, reply) => {
       const body = bannerCreateSchema.parse(request.body);
       const startDate = parseDate(body.start_date);
@@ -184,7 +184,7 @@ export async function bannersRoutes(
   // Update banner (admin)
   fastify.put(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('banners')] },
     async (request, reply) => {
       const { id } = adminGetParamsSchema.parse(request.params);
       const body = bannerUpdateSchema.parse(request.body);
@@ -241,7 +241,7 @@ export async function bannersRoutes(
   // Delete banner (admin)
   fastify.delete(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('banners')] },
     async (request, reply) => {
       const { id } = adminGetParamsSchema.parse(request.params);
 

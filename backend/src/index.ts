@@ -35,6 +35,7 @@ import { programVideosRoutes } from './routes/programVideos.js';
 import { startProgramVideoWorker } from './services/programVideoAnalysis.service.js';
 import { purgeExpiredProgramVideos } from './services/programVideoRetention.service.js';
 import { purgeOldBugScreenshots } from './services/bugReport.service.js';
+import { roleAccessRoutes } from './routes/roleAccess.js';
 import { bugReportRoutes } from './routes/bugReports.js';
 import { refreshClosedAccounts } from './services/accountClosure.service.js';
 import { logPrivateMediaConfiguration } from './lib/privateMedia.js';
@@ -206,6 +207,7 @@ async function buildServer() {
   await server.register(abaProgramRoutes, { prefix: '/api/aba-program' });
   await server.register(analyticsRoutes, { prefix: '/api/analytics' });
   await server.register(programVideosRoutes, { prefix: '/api/program-videos' });
+  await server.register(roleAccessRoutes, { prefix: '/api/role-access' });
   await server.register(bugReportRoutes, { prefix: '/api/bug-reports' });
   logPrivateMediaConfiguration();
 

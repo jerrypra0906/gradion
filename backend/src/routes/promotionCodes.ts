@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, AuthenticatedRequest } from '../middleware/auth.js';
 import { formatErrorMessage, sendError } from '../utils/errorResponse.js';
 
 const createPromotionCodeSchema = z.object({
@@ -39,7 +39,7 @@ export async function promotionCodesRoutes(
   // Get all promotion codes (admin only)
   fastify.get(
     '/',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('promotion_codes')] },
     async (request, reply) => {
       try {
         const { is_active, code } = request.query as {
@@ -98,7 +98,7 @@ export async function promotionCodesRoutes(
   // Get promotion code by ID (admin only)
   fastify.get(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('promotion_codes')] },
     async (request, reply) => {
       try {
         const { id } = request.params as { id: string };
@@ -167,7 +167,7 @@ export async function promotionCodesRoutes(
   // Create promotion code (admin only)
   fastify.post(
     '/',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('promotion_codes')] },
     async (request, reply) => {
       try {
         const user = (request as AuthenticatedRequest).user!;
@@ -249,7 +249,7 @@ export async function promotionCodesRoutes(
   // Update promotion code (admin only)
   fastify.put(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('promotion_codes')] },
     async (request, reply) => {
       try {
         const { id } = request.params as { id: string };
@@ -347,7 +347,7 @@ export async function promotionCodesRoutes(
   // Delete promotion code (admin only)
   fastify.delete(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('promotion_codes')] },
     async (request, reply) => {
       try {
         const { id } = request.params as { id: string };

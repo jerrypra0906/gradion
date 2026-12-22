@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, AuthenticatedRequest } from '../middleware/auth.js';
 import {
   hasAIAccess,
   checkTokenQuota,
@@ -179,7 +179,7 @@ export async function reportsRoutes(
 ) {
   fastify.get(
     '/child/:childId',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('reports')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { childId } = request.params as { childId: string };
@@ -486,7 +486,7 @@ export async function reportsRoutes(
   // Generate AI Summary and Recommendations for a child's report
   fastify.post(
     '/child/:childId/ai-summary',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('reports')] },
     async (request, reply) => {
       const params = request.params as { childId: string };
       logger.info(`AI summary request received for child ${params.childId} by user ${(request as AuthenticatedRequest).user?.id}`);

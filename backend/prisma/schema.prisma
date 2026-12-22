@@ -1027,3 +1027,17 @@ model BugReport {
   @@index([user_id])
   @@map("bug_reports")
 }
+
+/// Admin overrides of which role may open which page. Defaults live in code
+/// (pageAccess.service.ts); a row exists only where an admin changed one.
+model RolePageAccess {
+  id         Int      @id @default(autoincrement())
+  role       Role
+  page_key   String
+  allowed    Boolean
+  updated_by Int?
+  updated_at DateTime @updatedAt
+
+  @@unique([role, page_key])
+  @@map("role_page_access")
+}

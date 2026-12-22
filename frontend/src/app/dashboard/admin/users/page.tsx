@@ -7,10 +7,12 @@ import { apiClient, User, Subscription, AITokenWallet, ApiResponse, UserConsentS
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
+import { VerifyEmailButton } from '@/components/admin/VerifyEmailButton';
 
 interface UserWithSubscription extends User {
   consent_summary?: UserConsentSummary;
   closed_at?: string | null;
+  is_email_verified?: boolean;
   subscription?: Subscription | null;
   aiTokenWallet?: AITokenWallet | null;
   _count?: {
@@ -221,6 +223,22 @@ export default function AdminUsersPage() {
                               )}
                             </div>
                             <div className="text-sm text-gray-500">{userItem.email}</div>
+                            {!userItem.is_email_verified && (
+                              <div className="mt-1 flex items-center gap-2">
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                                  Email not verified
+                                </span>
+                                <VerifyEmailButton
+                                  userId={userItem.id}
+                                  email={userItem.email}
+                                  onVerified={() =>
+                                    setUsers((prev) =>
+                                      prev.map((u) => (u.id === userItem.id ? { ...u, is_email_verified: true } : u)),
+                                    )
+                                  }
+                                />
+                              </div>
+                            )}
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">

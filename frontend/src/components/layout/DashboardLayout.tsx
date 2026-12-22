@@ -23,6 +23,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { GradionLogo } from '@/components/landing/GradionLogo';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getAuthToken, type BannerAudience } from '@/lib/api';
+import { canOpenPath } from '@/lib/pageAccess';
 import { cn } from '@/lib/utils';
 import type { TranslationKey } from '@/lib/translations';
 
@@ -49,6 +50,7 @@ function buildAdminMenuGroups(t: (key: TranslationKey) => string): AdminMenuGrou
       items: [
         { href: '/dashboard/admin/analytics', label: t('analytics') },
         { href: '/dashboard/admin/users', label: t('users') },
+        { href: '/dashboard/admin/role-access', label: t('roleAccess') },
         { href: '/dashboard/admin/quota', label: t('quota') },
         { href: '/dashboard/admin/subscriptions/plans', label: t('plans') },
         { href: '/dashboard/admin/promotion-codes', label: t('promoCodes') },
@@ -85,6 +87,9 @@ function buildAdminMenuGroups(t: (key: TranslationKey) => string): AdminMenuGrou
   ];
 }
 
+/** Already in the staff menu, so not repeated under the admin headings. */
+const STAFF_NAV = new Set(['/dashboard/goals', '/dashboard/modules', '/dashboard/sessions']);
+
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -92,7 +97,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { t, language } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isAdmin = user?.role === 'admin';
-  const adminMenuGroups = buildAdminMenuGroups(t);
+  // Everyone else sees only the pages an admin opened to their role.
+  const adminMenuGroups = buildAdminMenuGroups(t)
+    .map((group) => ({ ...group, items: group.items.filter((item) => canOpenPath(user, item.href)) }))
+    .map((group) =>
+      isAdmin ? group : { ...group, items: group.items.filter((item) => !STAFF_NAV.has(item.href)) },
+    )
+    .filter((group) => group.items.length > 0);
 
   const isAdminPathActive = (href: string) => {
     if (href === '/dashboard/admin/subscriptions/plans') {
@@ -138,7 +149,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   };
 
   /** The five destinations from the design's bottom tab bar. */
-  const primaryNav: NavItem[] = [
+  const primaryNavAll: NavItem[] = [
     { href: '/dashboard', label: id ? 'Beranda' : 'Home', icon: Home },
     { href: '/dashboard/children', label: id ? 'Anak' : 'Children', icon: User },
     {
@@ -149,15 +160,17 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     { href: '/dashboard/reports', label: id ? 'Laporan' : 'Reports', icon: BarChart3 },
     { href: '/dashboard/profile', label: id ? 'Profil' : 'Profile', icon: UserCircle },
   ];
+  const profileNav = primaryNavAll[4];
+  const primaryNav = primaryNavAll.filter((item) => canOpenPath(user, item.href));
 
   const secondaryNav: NavItem[] = [
     { href: '/dashboard/modules', label: id ? 'Modul belajar' : 'Learning modules', icon: BookOpen },
     ...(isStaff ? [{ href: '/dashboard/goals', label: t('goals'), icon: Target }] : []),
-  ];
+  ].filter((item) => canOpenPath(user, item.href));
 
   // Bottom tabs: parents get the design's five. Staff and admin swap "Profil"
   // for "Menu", which opens a sheet holding everything else.
-  const bottomNav = isParent ? primaryNav : primaryNav.slice(0, 4);
+  const bottomNav = isParent ? primaryNav : primaryNav.filter((item) => item !== profileNav);
 
   // The guided session runs full-screen with its own sticky footer; a tab bar
   // under a one-tap trial button invites mis-taps.
@@ -204,7 +217,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             {id ? 'Belajar' : 'Learn'}
           </p>
           <div className="space-y-1">{secondaryNav.map(sideLink)}</div>
-          {isAdmin &&
+          {!isParent &&
             adminMenuGroups.map((group) => (
               <div key={group.title}>
                 <p className="mb-2 mt-6 px-3 text-xs font-bold uppercase tracking-[0.04em] text-g-mut">
@@ -286,7 +299,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       {!focusMode && (
         <nav
           aria-label={id ? 'Navigasi utama' : 'Main navigation'}
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-g-line bg-white pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-g-line bg-white pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"
         >
           {bottomNav.map((item) => {
             const Icon = item.icon;
@@ -354,10 +367,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               </button>
             </div>
             <div className="space-y-1" onClick={() => setMobileMenuOpen(false)}>
-              {sideLink(primaryNav[4])}
+              {sideLink(profileNav)}
               {secondaryNav.map(sideLink)}
             </div>
-            {isAdmin &&
+            {!isParent &&
               adminMenuGroups.map((group) => (
                 <div key={group.title} onClick={() => setMobileMenuOpen(false)}>
                   <p className="mb-1 mt-5 px-3 text-xs font-bold uppercase tracking-[0.04em] text-g-mut">

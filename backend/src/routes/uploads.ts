@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, AuthenticatedRequest } from '../middleware/auth.js';
 import path from 'path';
 import { formatErrorMessage } from '../utils/errorResponse.js';
 import sharp from 'sharp';
@@ -28,7 +28,7 @@ export async function uploadsRoutes(
 
   fastify.post(
     '/banner',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('banners')] },
     async (request, reply) => {
       try {
         const data = await request.file();
@@ -115,7 +115,7 @@ export async function uploadsRoutes(
 
   fastify.post(
     '/cms',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('cms')] },
     async (request, reply) => {
       try {
         const data = await request.file();

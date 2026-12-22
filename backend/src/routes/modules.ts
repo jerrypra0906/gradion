@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, AuthenticatedRequest } from '../middleware/auth.js';
 
 const moduleKeySchema = z.string().min(1).max(100);
 
@@ -19,7 +19,7 @@ export async function modulesRoutes(
   // List progress for current user
   fastify.get(
     '/progress',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('modules')] },
     async (request, _reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const rows = await prisma.learningModuleProgress.findMany({
@@ -33,7 +33,7 @@ export async function modulesRoutes(
   // Upsert progress for a module
   fastify.post(
     '/progress',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('modules')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const body = updateProgressSchema.parse(request.body);

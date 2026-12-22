@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { logger } from '../utils/logger.js';
 
 function isClinicalStaffRole(role: string) {
@@ -28,7 +28,7 @@ export async function sessionsRoutes(
   // Create session (therapist only)
   fastify.post(
     '/',
-    { preHandler: [authenticate, requireRole('therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('sessions'), requireRole('therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       try {
       const user = (request as AuthenticatedRequest).user!;
@@ -221,7 +221,7 @@ export async function sessionsRoutes(
   // Get sessions for a child
   fastify.get(
     '/child/:childId',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('sessions')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { childId } = request.params as { childId: string };
@@ -319,7 +319,7 @@ export async function sessionsRoutes(
   // Get all sessions (admin sees all, therapist sees only their own, parent sees their children's sessions)
   fastify.get(
     '/',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('sessions')] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user!;
       
@@ -400,7 +400,7 @@ export async function sessionsRoutes(
   // Get single session
   fastify.get(
     '/:id',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('sessions')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };
@@ -465,7 +465,7 @@ export async function sessionsRoutes(
   // Review session (parent/admin only)
   fastify.post(
     '/:id/review',
-    { preHandler: [authenticate, requireRole('parent', 'admin')] },
+    { preHandler: [authenticate, requirePage('sessions'), requireRole('parent', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };

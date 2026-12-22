@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
@@ -111,7 +112,7 @@ export default function AdminMasterProgramsPage() {
     setLangFilter(language === 'en' ? 'en' : 'id');
   }, [language]);
 
-  const canAccess = user?.role === 'admin';
+  const canAccess = canAccessPage(user, 'master_programs');
 
   const load = async () => {
     try {

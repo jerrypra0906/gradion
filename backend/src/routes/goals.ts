@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 
 const createGoalSchema = z.object({
   child_id: z.number().int().positive(),
@@ -29,7 +29,7 @@ export async function goalsRoutes(
   // Create goal (therapist/consultant/admin only)
   fastify.post(
     '/',
-    { preHandler: [authenticate, requireRole('therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('goals'), requireRole('therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const body = createGoalSchema.parse(request.body);
@@ -104,7 +104,7 @@ export async function goalsRoutes(
   // Get goals (therapist sees own goals, parent sees child's goals, admin sees all)
   fastify.get(
     '/',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('goals')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { child_id, status } = request.query as { child_id?: string; status?: string };
@@ -183,7 +183,7 @@ export async function goalsRoutes(
   // Get single goal
   fastify.get(
     '/:id',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('goals')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };
@@ -251,7 +251,7 @@ export async function goalsRoutes(
   // Update goal (therapist/consultant/admin only)
   fastify.put(
     '/:id',
-    { preHandler: [authenticate, requireRole('therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('goals'), requireRole('therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };
@@ -317,7 +317,7 @@ export async function goalsRoutes(
   // Delete goal (therapist/consultant/admin only)
   fastify.delete(
     '/:id',
-    { preHandler: [authenticate, requireRole('therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('goals'), requireRole('therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };

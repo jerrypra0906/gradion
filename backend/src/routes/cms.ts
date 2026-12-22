@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { CMSStatus, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, AuthenticatedRequest } from '../middleware/auth.js';
 import {
   backfillCmsTranslations,
   localizeCmsRow,
@@ -92,7 +92,7 @@ export async function cmsRoutes(
   // Admin list (all statuses)
   fastify.get(
     '/admin',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('cms')] },
     async (request) => {
       const query = adminListQuerySchema.parse(request.query);
 
@@ -126,7 +126,7 @@ export async function cmsRoutes(
   // Admin get single by ID
   fastify.get(
     '/admin/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('cms')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const contentId = parseInt(id, 10);
@@ -192,7 +192,7 @@ export async function cmsRoutes(
   // Create content (admin)
   fastify.post(
     '/',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('cms')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const body = cmsCreateSchema.parse(request.body);
@@ -261,7 +261,7 @@ export async function cmsRoutes(
   // Update content (admin)
   fastify.put(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('cms')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const contentId = parseInt(id, 10);
@@ -361,7 +361,7 @@ export async function cmsRoutes(
   // Delete content (admin)
   fastify.delete(
     '/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('cms')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const contentId = parseInt(id, 10);

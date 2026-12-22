@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 
@@ -38,7 +39,7 @@ export default function PromotionCodesPage() {
   const [filterActive, setFilterActive] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    if (user && user.role === 'admin') {
+    if (user && canAccessPage(user, 'promotion_codes')) {
       fetchPromotionCodes();
     }
   }, [user, filterActive]);
@@ -105,7 +106,7 @@ export default function PromotionCodesPage() {
     return <span className="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded">Not Started</span>;
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'promotion_codes')) {
     return (
       <DashboardLayout>
         <div className="p-6">

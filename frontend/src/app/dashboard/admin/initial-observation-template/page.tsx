@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, InitialObservationTemplate } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
@@ -64,7 +65,7 @@ export default function AdminInitialObservationTemplatePage() {
   };
 
   useEffect(() => {
-    if (user?.role === 'admin') fetchAll();
+    if (canAccessPage(user, 'initial_observation')) fetchAll();
   }, [user]);
 
   useEffect(() => {
@@ -158,7 +159,7 @@ export default function AdminInitialObservationTemplatePage() {
     }
   };
 
-  if (!user || user.role !== 'admin') return null;
+  if (!user || !canAccessPage(user, 'initial_observation')) return null;
 
   const hasAny = rows.length > 0;
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 import { LANDING_SECTIONS, LANDING_SECTION_SLUGS } from '@/lib/landingCms';
@@ -15,7 +16,7 @@ export default function LandingPageCMS() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
+    if (!canAccessPage(user, 'cms')) {
       return;
     }
     fetchLandingPageContent();
@@ -40,7 +41,7 @@ export default function LandingPageCMS() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'cms')) {
     return (
       <DashboardLayout>
         <div className="py-16 text-center text-gray-500">Access denied</div>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, User } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/hooks/useTranslation';
 
@@ -34,7 +35,7 @@ export default function AdminSendEmailPage() {
   const [result, setResult] = useState<SendEmailResponse | null>(null);
   const [error, setError] = useState('');
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'send_email')) {
     return null;
   }
 

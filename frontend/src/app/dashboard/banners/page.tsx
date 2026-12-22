@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, Banner } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 
 const audienceLabel: Record<string, string> = {
@@ -21,7 +22,7 @@ export default function BannersPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (user?.role === 'admin') {
+    if (canAccessPage(user, 'banners')) {
       fetchBanners();
     }
   }, [user]);
@@ -62,7 +63,7 @@ export default function BannersPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'banners')) {
     return (
       <DashboardLayout>
         <div className="py-16 text-center text-gray-500">Admins only.</div>

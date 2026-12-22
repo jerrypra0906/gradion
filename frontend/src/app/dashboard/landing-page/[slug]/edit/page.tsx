@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import {
@@ -55,7 +56,7 @@ export default function LandingSectionEditPage() {
 
   useEffect(() => {
     if (!user) return;
-    if (user.role !== 'admin') {
+    if (!canAccessPage(user, 'cms')) {
       router.replace('/dashboard');
       return;
     }
@@ -150,7 +151,7 @@ export default function LandingSectionEditPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'cms')) {
     return null;
   }
 

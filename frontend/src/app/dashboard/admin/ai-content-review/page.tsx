@@ -10,6 +10,7 @@ import { WeeklyProgramEditor } from '@/components/aba/WeeklyProgramEditor';
 import { MarkdownRichEditor } from '@/components/aba/MarkdownRichEditor';
 import { apiClient, ApiResponse, AiReviewStatus } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 
 type AssessmentItem = {
   child_id: number;
@@ -53,7 +54,7 @@ const planLanguage = (plan: unknown): 'en' | 'id' =>
 
 export default function AiContentReviewPage() {
   const { user } = useAuthStore();
-  const canAccess = user?.role === 'admin';
+  const canAccess = canAccessPage(user, 'ai_review');
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('pending');
   const [search, setSearch] = useState('');

@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { apiClient, ApiResponse, CMSContent, CMSStatus } from '@/lib/api';
@@ -42,7 +43,7 @@ export default function EditCMSPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
+    if (!canAccessPage(user, 'cms')) {
       router.replace('/dashboard');
       return;
     }
@@ -138,7 +139,7 @@ export default function EditCMSPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'cms')) {
     return null;
   }
 

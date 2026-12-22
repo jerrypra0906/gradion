@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { apiClient, ApiResponse, Banner, BannerAudience } from '@/lib/api';
@@ -30,7 +31,7 @@ export default function NewBannerPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
+    if (!canAccessPage(user, 'banners')) {
       router.replace('/dashboard');
     }
   }, [user, router]);
@@ -136,7 +137,7 @@ export default function NewBannerPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'banners')) {
     return null;
   }
 

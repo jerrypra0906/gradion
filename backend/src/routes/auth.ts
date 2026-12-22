@@ -83,7 +83,9 @@ const registerSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(6),
-  role: z.enum(['admin', 'therapist', 'parent']),
+  // Public sign-up: staff roles are granted by an admin (Admin › Users), never
+  // chosen by the person signing up. Therapists also need a pending invitation.
+  role: z.enum(['therapist', 'parent']),
   phone_number: z.string().optional(), // Mobile phone number
   referral_code: z.string().optional(), // Referral code used during registration
   // The Terms of Service + Privacy Policy checkbox; stored as a consent record.
@@ -167,6 +169,17 @@ export async function authRoutes(
 
       await registrationAttemptService.ensureWithinLimit(ipAddress);
       await registrationAttemptService.recordAttempt(ipAddress, body.email);
+
+      if (body.role === 'therapist') {
+        const invited = await prisma.therapistInvitation.findFirst({
+          where: { therapist_email: { equals: body.email.trim(), mode: 'insensitive' }, status: 'pending' },
+          select: { id: true },
+        });
+        if (!invited) {
+          reply.code(403);
+          return { success: false, error: 'Therapist accounts need an invitation from a parent.' };
+        }
+      }
 
       const user = await userService.createUser({
         name: body.name,

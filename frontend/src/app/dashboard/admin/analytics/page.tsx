@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, AdminAnalytics, AnalyticsDetail, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 
 type DetailRequest = { metric: string; params?: Record<string, string> };
 
@@ -150,7 +151,7 @@ export default function AdminAnalyticsPage() {
   }, [rangeDays, rangeQuery]);
 
   useEffect(() => {
-    if (user && user.role === 'admin') {
+    if (user && canAccessPage(user, 'analytics')) {
       fetchAnalytics();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,7 +199,7 @@ export default function AdminAnalyticsPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'analytics')) {
     return null;
   }
 

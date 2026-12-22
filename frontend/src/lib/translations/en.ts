@@ -18,6 +18,7 @@ export const en = {
   adminMenuUsersBilling: 'Users & billing',
   adminMenuContent: 'Content & programs',
   adminMenuAba: 'ABA library',
+  roleAccess: 'Role access',
   adminMenuTools: 'Tools',
   adminMenuInitialObservation: 'Initial Observation CMS',
   adminMenuModulesCms: 'Modules CMS',
