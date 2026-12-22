@@ -341,7 +341,7 @@ export async function authRoutes(
       reply.code(400);
       return {
         success: false,
-        error: formatErrorMessage(error, 'Unable to verify email'),
+        error: getUserFacingError(error, 'Unable to verify email'),
       };
     }
   });
@@ -386,7 +386,7 @@ export async function authRoutes(
       reply.code(400);
       return {
         success: false,
-        error: formatErrorMessage(error, 'Unable to resend verification email'),
+        error: getUserFacingError(error, 'Unable to resend verification email'),
       };
     }
   });

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
+import { apiClient, ApiResponse, CMSContent, optionalContent } from '@/lib/api';
 import { StructuredData } from '@/components/landing/StructuredData';
 import { ResponsiveAd } from '@/components/ads';
 import { HeroSection } from '@/components/landing/HeroSection';
@@ -77,7 +77,7 @@ export function HomePageContent() {
       setLoadingCMS(true);
       const results = await Promise.all(
         LANDING_SECTION_SLUGS.map((slug) =>
-          apiClient.get<ApiResponse<CMSContent>>(`/cms/${slug}?lang=${language === 'id' ? 'id' : 'en'}`).catch(() => null)
+          apiClient.get<ApiResponse<CMSContent>>(`/cms/${slug}?lang=${language === 'id' ? 'id' : 'en'}`, optionalContent).catch(() => null)
         )
       );
 
