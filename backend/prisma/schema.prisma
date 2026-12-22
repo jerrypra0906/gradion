@@ -994,6 +994,20 @@ model AnalyticsError {
   @@map("analytics_errors")
 }
 
+/// Triage status of an error group. No row = open. 'closed' reopens on recurrence; 'ignored' does not.
+model AnalyticsErrorStatus {
+  fingerprint String    @id
+  /// 'open' | 'closed' | 'ignored'
+  status      String    @default("open")
+  note        String?
+  closed_at   DateTime?
+  updated_by  Int?
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  @@index([status])
+  @@map("analytics_error_status")
+}
+
 /// A problem reported by a user from the floating bug button, with an optional
 /// screenshot (private storage) and the page/device context captured at the time.
 model BugReport {

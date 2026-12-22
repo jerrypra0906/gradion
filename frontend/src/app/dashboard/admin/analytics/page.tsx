@@ -30,9 +30,25 @@ type EngagementReport = {
   }>;
 };
 
+type ErrorStatus = 'open' | 'closed' | 'ignored';
+type ErrorFilter = ErrorStatus | 'all';
+
+const ERROR_STATUS_LABEL: Record<ErrorStatus, string> = {
+  open: 'Open',
+  closed: 'Closed',
+  ignored: 'Ignored',
+};
+
+const ERROR_STATUS_STYLE: Record<ErrorStatus, string> = {
+  open: 'bg-red-100 text-red-800',
+  closed: 'bg-green-100 text-green-800',
+  ignored: 'bg-gray-100 text-gray-700',
+};
+
 type ErrorReport = {
   range_days: number;
   total: number;
+  counts?: Record<ErrorStatus, number>;
   groups: Array<{
     fingerprint: string;
     source: string;
@@ -43,6 +59,9 @@ type ErrorReport = {
     occurrences: number;
     affected_users: number;
     last_seen: string;
+    status?: ErrorStatus;
+    note?: string | null;
+    closed_at?: string | null;
   }>;
 };
 
@@ -121,7 +140,33 @@ export default function AdminAnalyticsPage() {
   const [rangeDays, setRangeDays] = useState(7);
   const [engagement, setEngagement] = useState<EngagementReport | null>(null);
   const [errorReport, setErrorReport] = useState<ErrorReport | null>(null);
+  const [errorFilter, setErrorFilter] = useState<ErrorFilter>('open');
+  const [errorReload, setErrorReload] = useState(0);
+  const [savingFingerprint, setSavingFingerprint] = useState<string | null>(null);
   const [usageLoading, setUsageLoading] = useState(true);
+
+  const updateErrorStatus = async (fingerprint: string, status: ErrorStatus) => {
+    const note =
+      status === 'open'
+        ? null
+        : window.prompt(
+            status === 'closed' ? 'What was fixed? (optional)' : 'Why ignore this? (optional)',
+            '',
+          );
+    if (note === null && status !== 'open') return; // cancelled
+    setSavingFingerprint(fingerprint);
+    try {
+      await apiClient.patch(`/admin/analytics/errors/${fingerprint}`, {
+        status,
+        note: note?.trim() || null,
+      });
+      setErrorReload((n) => n + 1);
+    } catch {
+      window.alert('Could not update the error status. Please try again.');
+    } finally {
+      setSavingFingerprint(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -133,7 +178,7 @@ export default function AdminAnalyticsPage() {
             `/admin/analytics/engagement?days=${rangeDays}${rangeQuery ? `&${rangeQuery}` : ''}`,
           ),
           apiClient.get<ApiResponse<ErrorReport>>(
-            `/admin/analytics/errors?days=${rangeDays}${rangeQuery ? `&${rangeQuery}` : ''}`,
+            `/admin/analytics/errors?days=${rangeDays}&status=${errorFilter}${rangeQuery ? `&${rangeQuery}` : ''}`,
           ),
         ]);
         if (cancelled) return;
@@ -148,7 +193,7 @@ export default function AdminAnalyticsPage() {
     return () => {
       cancelled = true;
     };
-  }, [rangeDays, rangeQuery]);
+  }, [rangeDays, rangeQuery, errorFilter, errorReload]);
 
   useEffect(() => {
     if (user && canAccessPage(user, 'analytics')) {
@@ -789,27 +834,62 @@ export default function AdminAnalyticsPage() {
         {/* Captured errors */}
         <div className="rounded-lg bg-white shadow">
           <div className="border-b border-gray-200 px-5 py-4">
-            <h3 className="text-lg font-semibold text-gray-900">
-              Errors ({errorReport?.total ?? 0})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Errors ({errorReport?.total ?? 0})
+              </h3>
+              <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter errors by status">
+                {(['open', 'closed', 'ignored', 'all'] as ErrorFilter[]).map((f) => {
+                  const count =
+                    f === 'all'
+                      ? errorReport?.counts
+                        ? errorReport.counts.open + errorReport.counts.closed + errorReport.counts.ignored
+                        : undefined
+                      : errorReport?.counts?.[f];
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      role="tab"
+                      aria-selected={errorFilter === f}
+                      onClick={() => setErrorFilter(f)}
+                      className={`rounded-full px-3 py-1 text-sm font-medium ${
+                        errorFilter === f
+                          ? 'bg-gray-900 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {f === 'all' ? 'All' : ERROR_STATUS_LABEL[f]}
+                      {count !== undefined ? ` (${count})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <p className="text-sm text-gray-600">
               Grouped by problem. App crashes, server faults (5xx) and network failures email
               care@gradion.id — same problem muted for 1 hour, max 8 emails/hour. Expected 4xx
               responses (missing content, expired session, quota) are recorded here only.
+              Closed means fixed: a closed problem reopens if it happens again. Ignored means not a
+              bug and stays ignored.
             </p>
           </div>
           {usageLoading ? (
             <div className="px-5 py-10 text-center text-sm text-gray-500">Loading…</div>
           ) : !errorReport || errorReport.groups.length === 0 ? (
             <div className="px-5 py-10 text-center text-sm text-green-700">
-              No errors captured in this range. 🎉
+              {errorFilter === 'open'
+                ? 'No open errors in this range. 🎉'
+                : errorFilter === 'all'
+                  ? 'No errors captured in this range. 🎉'
+                  : `No ${ERROR_STATUS_LABEL[errorFilter].toLowerCase()} errors in this range.`}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    {['Problem', 'Page', 'Type', 'Count', 'Users', 'Last seen'].map((h) => (
+                    {['Problem', 'Page', 'Type', 'Count', 'Users', 'Last seen', 'Status'].map((h) => (
                       <th
                         key={h}
                         className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500"
@@ -841,6 +921,37 @@ export default function AdminAnalyticsPage() {
                       <td className="px-4 py-2 text-sm text-gray-700">{g.affected_users}</td>
                       <td className="px-4 py-2 text-xs text-gray-600">
                         {new Date(g.last_seen).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-2 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              ERROR_STATUS_STYLE[g.status ?? 'open']
+                            }`}
+                          >
+                            {ERROR_STATUS_LABEL[g.status ?? 'open']}
+                          </span>
+                          <select
+                            aria-label="Change status"
+                            className="rounded border border-gray-300 px-1 py-0.5 text-xs text-gray-700"
+                            value={g.status ?? 'open'}
+                            disabled={savingFingerprint === g.fingerprint}
+                            onChange={(e) =>
+                              void updateErrorStatus(g.fingerprint, e.target.value as ErrorStatus)
+                            }
+                          >
+                            {(Object.keys(ERROR_STATUS_LABEL) as ErrorStatus[]).map((st) => (
+                              <option key={st} value={st}>
+                                {ERROR_STATUS_LABEL[st]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {g.note && (
+                          <div className="mt-1 max-w-xs truncate text-xs text-gray-500" title={g.note}>
+                            {g.note}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
