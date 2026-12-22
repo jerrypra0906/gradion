@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { apiClient, ApiResponse, CMSContent, CMSStatus } from '@/lib/api';
@@ -31,7 +32,7 @@ function CreateCMSPageContent() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
+    if (!canAccessPage(user, 'cms')) {
       router.replace('/dashboard');
     }
     // Pre-fill form from URL parameters (for landing page CMS)
@@ -134,7 +135,7 @@ function CreateCMSPageContent() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'cms')) {
     return null;
   }
 

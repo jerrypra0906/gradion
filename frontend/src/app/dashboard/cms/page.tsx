@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 
 const statusStyles: Record<string, string> = {
@@ -27,13 +28,13 @@ export default function CMSListPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (isAuthenticated && user?.role !== 'admin') {
+    if (isAuthenticated && !canAccessPage(user, 'cms')) {
       setError('You do not have access to CMS management.');
     }
   }, [isAuthenticated, user]);
 
   useEffect(() => {
-    if (user?.role === 'admin') {
+    if (canAccessPage(user, 'cms')) {
       fetchContents();
     }
   }, [user]);
@@ -67,7 +68,7 @@ export default function CMSListPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'cms')) {
     return (
       <DashboardLayout>
         <div className="py-16 text-center text-gray-500">

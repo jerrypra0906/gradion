@@ -154,6 +154,8 @@ export interface User {
   role: 'admin' | 'therapist' | 'consultant' | 'parent';
   points?: number;
   created_at?: string;
+  /** Pages this role may open (Admin › Role access); loaded by the dashboard. */
+  page_access?: string[];
 }
 
 export interface AuthResponse {

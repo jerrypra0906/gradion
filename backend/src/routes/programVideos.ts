@@ -3,7 +3,7 @@ import { createReadStream, promises as fs } from 'fs';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { config } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { formatErrorMessage } from '../utils/errorResponse.js';
@@ -31,6 +31,7 @@ import {
   latestActiveConsent,
   recordConsent,
 } from '../lib/consents.js';
+import { isSubscriptionActive } from '../lib/subscription.js';
 import { deletePracticeVideoFile } from '../services/accountClosure.service.js';
 import { notifyParentOfVideoFeedback } from '../services/reviewNotification.service.js';
 
@@ -49,6 +50,18 @@ function baseMime(mime: string): string {
 
 function maxBytes(): number {
   return config.programVideos.maxFileMb * 1024 * 1024;
+}
+
+/**
+ * New videos stop when the family's trial or plan ends (the child's parent holds
+ * the plan, whoever uploads). An account without a plan row has not started its
+ * trial yet, so it is not blocked.
+ */
+async function planEnded(childId: number): Promise<boolean> {
+  const child = await prisma.child.findUnique({ where: { id: childId }, select: { parent_id: true } });
+  if (!child) return false;
+  const { active, subscription } = await isSubscriptionActive(child.parent_id);
+  return Boolean(subscription) && !active;
 }
 
 const DELETABLE_BY_PARENT = new Set(['awaiting_upload', 'uploaded']);
@@ -100,7 +113,7 @@ function parentVideoDto(v: {
 
 export async function programVideosRoutes(fastify: FastifyInstance, _options: FastifyPluginOptions) {
   const staffOrParent = [authenticate, requireRole('parent', 'therapist', 'consultant', 'admin')];
-  const adminOnly = [authenticate, requireRole('admin')];
+  const adminOnly = [authenticate, requirePage('video_validation')];
 
   // ---------------------------------------------------------------------------
   // Parent: consent + limits
@@ -287,7 +300,10 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       reply.code(400);
       return { success: false, error: 'Invalid session id' };
     }
-    const session = await prisma.childAbaProgramSession.findUnique({ where: { id: sessionId } });
+    const session = await prisma.childAbaProgramSession.findUnique({
+      where: { id: sessionId },
+      include: { week: { select: { child_id: true } } },
+    });
     if (!session || (session.user_id !== user.id && user.role !== 'admin')) {
       reply.code(404);
       return { success: false, error: 'Session not found' };
@@ -296,7 +312,10 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       where: { session_id: sessionId },
       orderBy: { created_at: 'asc' },
     });
-    return { success: true, data: { videos: videos.map(parentVideoDto) } };
+    return {
+      success: true,
+      data: { videos: videos.map(parentVideoDto), plan_ended: await planEnded(session.week.child_id) },
+    };
   });
 
   /** Register a video and get where to upload it. Re-recording replaces the previous one. */
@@ -331,6 +350,15 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       if (session.status !== 'in_progress') {
         reply.code(409);
         return { success: false, error: 'This practice session has already been submitted' };
+      }
+
+      if (await planEnded(session.week.child_id)) {
+        reply.code(403);
+        return {
+          success: false,
+          error: 'Your free trial or plan has ended. Choose a plan to add practice videos.',
+          code: 'plan_ended',
+        };
       }
 
       const programs = (session.week.plan_json as { programs?: any[] } | null)?.programs;

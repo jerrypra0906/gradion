@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import axios from 'axios';
 import {
   CheckCircle2,
@@ -126,6 +127,7 @@ export function ProgramVideoCapture({
   const isId = language === 'id';
   const [settings, setSettings] = useState<ProgramVideoSettings | null>(null);
   const [videos, setVideos] = useState<Record<string, ProgramVideo>>({});
+  const [planEnded, setPlanEnded] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
   const [recorder, setRecorder] = useState<RecorderState>('idle');
   const [elapsed, setElapsed] = useState(0);
@@ -157,7 +159,7 @@ export function ProgramVideoCapture({
       try {
         const [me, list] = await Promise.all([
           apiClient.get<ApiResponse<ProgramVideoSettings>>('/program-videos/me'),
-          apiClient.get<ApiResponse<{ videos: ProgramVideo[] }>>(`/program-videos/session/${sessionId}`),
+          apiClient.get<ApiResponse<{ videos: ProgramVideo[]; plan_ended?: boolean }>>(`/program-videos/session/${sessionId}`),
         ]);
         if (cancelled) return;
         if (me.data.success && me.data.data) setSettings(me.data.data);
@@ -165,6 +167,7 @@ export function ProgramVideoCapture({
           const map: Record<string, ProgramVideo> = {};
           for (const v of list.data.data.videos) map[v.program_id] = v;
           setVideos(map);
+          setPlanEnded(Boolean(list.data.data.plan_ended));
         }
       } catch {
         // Non-fatal: the practice itself works without video.
@@ -262,6 +265,11 @@ export function ProgramVideoCapture({
         }
         setVideos((prev) => ({ ...prev, [meta.programId]: done.data.data!.video }));
       } catch (e: any) {
+        // The plan ended while this page was open: show the plan notice instead.
+        if (e?.response?.data?.code === 'plan_ended') {
+          setPlanEnded(true);
+          return;
+        }
         setError(
           e?.response?.data?.error ||
             e?.message ||
@@ -500,9 +508,11 @@ export function ProgramVideoCapture({
             </span>
             {current.status === 'uploaded' && (
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => requestAction('record')} disabled={busy || !consented}>
-                  {isId ? 'Rekam ulang' : 'Record again'}
-                </Button>
+                {!planEnded && (
+                  <Button size="sm" variant="outline" onClick={() => requestAction('record')} disabled={busy || !consented}>
+                    {isId ? 'Rekam ulang' : 'Record again'}
+                  </Button>
+                )}
                 <button
                   type="button"
                   onClick={() => void removeVideo(current)}
@@ -513,6 +523,20 @@ export function ProgramVideoCapture({
                 </button>
               </div>
             )}
+          </div>
+        ) : planEnded ? (
+          <div className="mt-3 rounded-xl border border-[#E5E8EB] bg-[#F7F8FC] p-3 text-xs leading-relaxed text-[#152354]/80">
+            <p>
+              {isId
+                ? 'Masa uji coba atau paket Anda sudah berakhir, jadi video baru belum bisa ditambahkan. Latihan tetap bisa dilanjutkan tanpa video.'
+                : 'Your free trial or plan has ended, so new videos cannot be added. You can still practice without a video.'}
+            </p>
+            <Link
+              href="/dashboard/profile"
+              className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-[#0E6B62] underline underline-offset-2"
+            >
+              {isId ? 'Lihat pilihan paket' : 'See plans'}
+            </Link>
           </div>
         ) : (
           <div className="mt-3 space-y-2">

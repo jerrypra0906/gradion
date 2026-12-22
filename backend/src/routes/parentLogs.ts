@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import type { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { syncMissingParentLogsForChild } from '../services/parentLogFromAba.service.js';
 
 function isAssignedStaff(role: string) {
@@ -126,7 +126,7 @@ export async function parentLogsRoutes(
   // Create activity log (parents, therapists, consultants, and admins)
   fastify.post(
     '/',
-    { preHandler: [authenticate, requireRole('parent', 'therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('logs'), requireRole('parent', 'therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
 
@@ -258,7 +258,7 @@ export async function parentLogsRoutes(
   // Get parent logs (parent sees own logs, therapist sees assigned children's logs, admin sees all)
   fastify.get(
     '/',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('logs')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { child_id, status } = request.query as { child_id?: string; status?: string };
@@ -360,7 +360,7 @@ export async function parentLogsRoutes(
   // Get single log
   fastify.get(
     '/:id',
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requirePage('logs')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };
@@ -437,7 +437,7 @@ export async function parentLogsRoutes(
   // Update log (creator only, if pending)
   fastify.put(
     '/:id',
-    { preHandler: [authenticate, requireRole('parent', 'therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('logs'), requireRole('parent', 'therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };
@@ -555,7 +555,7 @@ export async function parentLogsRoutes(
   // Review log (based on creator: parent-created logs reviewed by therapist/consultant, staff-created logs reviewed by parent)
   fastify.post(
     '/:id/review',
-    { preHandler: [authenticate, requireRole('parent', 'therapist', 'consultant', 'admin')] },
+    { preHandler: [authenticate, requirePage('logs'), requireRole('parent', 'therapist', 'consultant', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };
@@ -668,7 +668,7 @@ export async function parentLogsRoutes(
   // Delete log (parent only, if pending)
   fastify.delete(
     '/:id',
-    { preHandler: [authenticate, requireRole('parent', 'admin')] },
+    { preHandler: [authenticate, requirePage('logs'), requireRole('parent', 'admin')] },
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user!;
       const { id } = request.params as { id: string };

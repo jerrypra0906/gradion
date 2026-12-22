@@ -23,6 +23,8 @@ interface AuthState {
   ) => Promise<string>;
   logout: () => void;
   fetchCurrentUser: () => Promise<void>;
+  /** Refresh which pages this user's role may open. */
+  loadPageAccess: () => Promise<void>;
   /** Throws an Error with code 'terms_required' when a new account needs the Terms + Privacy agreement. */
   loginWithGoogle: (credential: string, options?: { acceptTerms?: boolean; language?: 'id' | 'en' }) => Promise<void>;
   verifyEmail: (token: string) => Promise<string>;
@@ -114,13 +116,23 @@ export const useAuthStore = create<AuthState>()(
           const response = await apiClient.get<ApiResponse<User>>('/auth/me');
           if (response.data.success && response.data.data) {
             set({
-              user: response.data.data,
+              user: { ...response.data.data, page_access: get().user?.page_access },
               isAuthenticated: true,
             });
           }
         } catch (error) {
           get().logout();
         }
+      },
+
+      loadPageAccess: async () => {
+        const response = await apiClient.get<ApiResponse<{ pages: string[] }>>('/role-access/me');
+        const pages = response.data.data?.pages;
+        const user = get().user;
+        if (!user || !pages) return;
+        // Same list → keep the same object, so pages don't refetch for nothing.
+        if (user.page_access?.join() === pages.join()) return;
+        set({ user: { ...user, page_access: pages } });
       },
 
       loginWithGoogle: async (credential: string, options?: { acceptTerms?: boolean; language?: 'id' | 'en' }) => {

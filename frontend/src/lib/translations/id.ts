@@ -18,6 +18,7 @@ export const id = {
   adminMenuUsersBilling: 'Pengguna & tagihan',
   adminMenuContent: 'Konten & program',
   adminMenuAba: 'Pustaka ABA',
+  roleAccess: 'Akses peran',
   adminMenuTools: 'Alat',
   adminMenuInitialObservation: 'CMS Observasi Awal',
   adminMenuModulesCms: 'CMS Modul',

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CONSENT_VERSIONS } from '../lib/consents.js';
 import { closeAccount, reopenAccount } from '../services/accountClosure.service.js';
 import { prisma } from '../lib/prisma.js';
-import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { EmailService } from '../services/email.service.js';
 import { formatErrorMessage, getUserFacingError } from '../utils/errorResponse.js';
 import { Prisma, SubscriptionPlan } from '@prisma/client';
@@ -65,7 +65,7 @@ export async function adminRoutes(
   // -----------------------------
   fastify.get(
     '/aba-master-programs',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('master_programs')] },
     async (request) => {
       const q = (request.query || {}) as {
         lang?: string;
@@ -138,7 +138,7 @@ export async function adminRoutes(
   // Edit a master program (marks it curated and logs before/after for AI learning).
   fastify.patch(
     '/aba-master-programs/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('master_programs')] },
     async (request, reply) => {
       const user = (request as any).user!;
       const id = String((request.params as any).id || '');
@@ -173,7 +173,7 @@ export async function adminRoutes(
   // Archive / restore a master program (archived programs are hidden from AI generation).
   fastify.post(
     '/aba-master-programs/:id/archive',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('master_programs')] },
     async (request, reply) => {
       const id = String((request.params as any).id || '');
       const body = (request.body || {}) as { archived?: boolean };
@@ -191,7 +191,7 @@ export async function adminRoutes(
   // Create the missing-language counterpart of a master program (AI translation).
   fastify.post(
     '/aba-master-programs/:id/translate',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('master_programs')] },
     async (request, reply) => {
       const id = String((request.params as any).id || '');
       const body = (request.body || {}) as { to?: string };
@@ -216,7 +216,7 @@ export async function adminRoutes(
   //    links after merges are relinked and uncovered programs get activities.
   fastify.post(
     '/aba-master-programs/repair-plans',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('master_programs')] },
     async (_request, reply) => {
       try {
         const weeks = await prisma.childAbaProgramWeek.findMany({
@@ -270,7 +270,7 @@ export async function adminRoutes(
   // Merge duplicate master programs into one surviving program.
   fastify.post(
     '/aba-master-programs/merge',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('master_programs')] },
     async (request, reply) => {
       const bodySchema = z.object({
         keep_id: z.string().min(1),
@@ -299,7 +299,7 @@ export async function adminRoutes(
   // -----------------------------
   fastify.get(
     '/aba-autism-cases',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('autism_cases')] },
     async (request) => {
       const q = (request.query || {}) as {
         source?: string;
@@ -329,7 +329,7 @@ export async function adminRoutes(
 
   fastify.post(
     '/aba-autism-cases/seed-mock',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('autism_cases')] },
     async (_request, reply) => {
       try {
         const result = await seedMockAutismCases();
@@ -356,7 +356,7 @@ export async function adminRoutes(
 
   fastify.get(
     '/initial-observation-templates',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('initial_observation')] },
     async () => {
       const rows = await prisma.initialObservationTemplate.findMany({
         orderBy: [{ is_active: 'desc' }, { updated_at: 'desc' }],
@@ -367,7 +367,7 @@ export async function adminRoutes(
 
   fastify.get(
     '/initial-observation-templates/active',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('initial_observation')] },
     async (_request, reply) => {
       const row = await prisma.initialObservationTemplate.findFirst({
         where: { is_active: true },
@@ -383,7 +383,7 @@ export async function adminRoutes(
 
   fastify.post(
     '/initial-observation-templates',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('initial_observation')] },
     async (request, reply) => {
       const body = ioTemplateCreateSchema.parse(request.body);
       try {
@@ -415,7 +415,7 @@ export async function adminRoutes(
 
   fastify.put(
     '/initial-observation-templates/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('initial_observation')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const templateId = parseInt(id, 10);
@@ -452,7 +452,7 @@ export async function adminRoutes(
 
   fastify.delete(
     '/initial-observation-templates/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('initial_observation')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const templateId = parseInt(id, 10);
@@ -483,7 +483,7 @@ export async function adminRoutes(
 
   fastify.get(
     '/learning-modules',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('learning_modules')] },
     async () => {
       const rows = await prisma.learningModule.findMany({
         orderBy: [{ order: 'asc' }, { updated_at: 'desc' }],
@@ -494,7 +494,7 @@ export async function adminRoutes(
 
   fastify.get(
     '/learning-modules/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('learning_modules')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const moduleId = parseInt(id, 10);
@@ -513,7 +513,7 @@ export async function adminRoutes(
 
   fastify.post(
     '/learning-modules',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('learning_modules')] },
     async (request, reply) => {
       const body = learningModuleCreateSchema.parse(request.body);
       const created = await prisma.learningModule.create({
@@ -540,7 +540,7 @@ export async function adminRoutes(
 
   fastify.put(
     '/learning-modules/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('learning_modules')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const moduleId = parseInt(id, 10);
@@ -573,7 +573,7 @@ export async function adminRoutes(
 
   fastify.delete(
     '/learning-modules/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('learning_modules')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const moduleId = parseInt(id, 10);
@@ -590,7 +590,7 @@ export async function adminRoutes(
   // Returns a generic {title, columns, rows} table so the UI stays metric-agnostic.
   fastify.get(
     '/analytics/detail',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request, reply) => {
       const q = (request.query || {}) as { metric?: string; plan?: string; status?: string };
       const metric = String(q.metric || '');
@@ -1033,7 +1033,7 @@ export async function adminRoutes(
   // Page engagement + drop-off (admin only)
   fastify.get(
     '/analytics/engagement',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request) => {
       // A from/to range wins over `days`, so the whole page moves together.
       const range = parseAnalyticsRange(request.query);
@@ -1049,7 +1049,7 @@ export async function adminRoutes(
   // Captured errors, grouped (admin only)
   fastify.get(
     '/analytics/errors',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request) => {
       const range = parseAnalyticsRange(request.query);
       const q = (request.query || {}) as { days?: string };
@@ -1064,7 +1064,7 @@ export async function adminRoutes(
   // Bug reports submitted by users (admin only)
   fastify.get(
     '/bug-reports',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request) => {
       const range = parseAnalyticsRange(request.query);
       const q = (request.query || {}) as { days?: string; status?: string };
@@ -1078,7 +1078,7 @@ export async function adminRoutes(
 
   fastify.get(
     '/bug-reports/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request, reply) => {
       const id = parseInt((request.params as { id: string }).id, 10);
       const report = Number.isFinite(id) ? await getBugReport(id) : null;
@@ -1093,7 +1093,7 @@ export async function adminRoutes(
   // Screenshot bytes; private storage, never a public URL.
   fastify.get(
     '/bug-reports/:id/screenshot',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request, reply) => {
       const id = parseInt((request.params as { id: string }).id, 10);
       const row = Number.isFinite(id)
@@ -1121,7 +1121,7 @@ export async function adminRoutes(
 
   fastify.patch(
     '/bug-reports/:id',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request, reply) => {
       const id = parseInt((request.params as { id: string }).id, 10);
       const parsed = z
@@ -1146,7 +1146,7 @@ export async function adminRoutes(
   // Get dashboard analytics (admin only)
   fastify.get(
     '/analytics',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('analytics')] },
     async (request, _reply) => {
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1830,7 +1830,7 @@ export async function adminRoutes(
 
   fastify.post(
     '/send-email',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('send_email')] },
     async (request, reply) => {
       try {
         const body = sendEmailSchema.parse(request.body);
@@ -1931,7 +1931,7 @@ export async function adminRoutes(
 
   fastify.get(
     '/ai-content',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request) => {
       const q = (request.query || {}) as { status?: string };
       const status = reviewFilterEnum.catch('pending').parse(q.status);
@@ -1999,7 +1999,7 @@ export async function adminRoutes(
   // Approve / reject an assessment report
   fastify.post(
     '/ai-content/assessment/:childId/review',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request, reply) => {
       const user = (request as any).user!;
       const childId = parseInt((request.params as any).childId, 10);
@@ -2030,7 +2030,7 @@ export async function adminRoutes(
   // Edit an assessment report's content (markdown)
   fastify.put(
     '/ai-content/assessment/:childId',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request, reply) => {
       const childId = parseInt((request.params as any).childId, 10);
       if (Number.isNaN(childId)) {
@@ -2065,7 +2065,7 @@ export async function adminRoutes(
   // Delete (clear) an assessment report
   fastify.delete(
     '/ai-content/assessment/:childId',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request, reply) => {
       const childId = parseInt((request.params as any).childId, 10);
       if (Number.isNaN(childId)) {
@@ -2089,7 +2089,7 @@ export async function adminRoutes(
   // Approve / reject a weekly ABA program
   fastify.post(
     '/ai-content/week/:weekId/review',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request, reply) => {
       const user = (request as any).user!;
       const weekId = parseInt((request.params as any).weekId, 10);
@@ -2122,7 +2122,7 @@ export async function adminRoutes(
   // Edit a weekly ABA program's plan JSON
   fastify.put(
     '/ai-content/week/:weekId',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request, reply) => {
       const weekId = parseInt((request.params as any).weekId, 10);
       if (Number.isNaN(weekId)) {
@@ -2148,7 +2148,7 @@ export async function adminRoutes(
   // Delete a weekly ABA program
   fastify.delete(
     '/ai-content/week/:weekId',
-    { preHandler: [authenticate, requireRole('admin')] },
+    { preHandler: [authenticate, requirePage('ai_review')] },
     async (request, reply) => {
       const weekId = parseInt((request.params as any).weekId, 10);
       if (Number.isNaN(weekId)) {

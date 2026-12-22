@@ -15,6 +15,7 @@ import {
   TrialMatchVerdict,
 } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { clock, parseTimestamp, scoreClass } from '@/lib/videoValidation';
 
 const STEP_VERDICTS: { value: StepVerdict; label: string }[] = [
@@ -49,7 +50,7 @@ function clampScore(v: string): number {
 export default function AdminVideoReviewPage() {
   const params = useParams();
   const { user } = useAuthStore();
-  const canAccess = user?.role === 'admin';
+  const canAccess = canAccessPage(user, 'video_validation');
   const id = Number(params.id);
 
   const [detail, setDetail] = useState<AdminProgramVideoDetail | null>(null);

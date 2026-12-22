@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { isAccountClosed } from '../services/accountClosure.service.js';
+import { canAccessPage, type PageKey } from '../services/pageAccess.service.js';
 
 export interface AuthUser {
   id: number;
@@ -78,6 +79,23 @@ export function requireRole(...allowedRoles: string[]) {
         });
       }
       return;
+    }
+  };
+}
+
+/**
+ * Allow roles that may open this page (Admin › Role access). Admins always
+ * pass. Use after `authenticate`.
+ */
+export function requirePage(page: PageKey) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    const user = (request as AuthenticatedRequest).user;
+    if (!user) {
+      if (!reply.sent) reply.code(401).send({ error: 'Unauthorized' });
+      return;
+    }
+    if (!(await canAccessPage(user.role, page))) {
+      reply.code(403).send({ error: 'Your role does not have access to this page', code: 'page_forbidden' });
     }
   };
 }

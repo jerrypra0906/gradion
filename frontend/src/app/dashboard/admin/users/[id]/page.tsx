@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, getApiErrorMessage, User, Subscription, AITokenWallet, UserConsentRecord } from '@/lib/api';
 import { AdminConsentHistory } from '@/components/admin/AdminConsentHistory';
+import { VerifyEmailButton } from '@/components/admin/VerifyEmailButton';
 import { AdminAccountStatus } from '@/components/admin/AdminAccountStatus';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
@@ -375,6 +376,15 @@ export default function UserDetailPage() {
                 >
                   {userData.is_email_verified ? 'verified' : 'unverified'}
                 </span>
+                {!userData.is_email_verified && (
+                  <span className="mt-2 block">
+                    <VerifyEmailButton
+                      userId={userData.id}
+                      email={userData.email}
+                      onVerified={() => setUserData((prev) => (prev ? { ...prev, is_email_verified: true } : prev))}
+                    />
+                  </span>
+                )}
               </InfoRow>
               <InfoRow label="Phone number">{userData.phone_number || '—'}</InfoRow>
               <InfoRow label="Role">

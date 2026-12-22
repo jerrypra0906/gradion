@@ -25,6 +25,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { apiClient, Child, Session, ParentLog, ApiResponse } from '@/lib/api';
 import { isClinicalOrAdmin, isClinicalStaff } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { cn, humanHours } from '@/lib/utils';
 
 /** Per-child weekly program scores + practice hours, for the dashboard. */
@@ -106,8 +107,12 @@ export function DashboardPageContent() {
       ];
 
       if (isClinicalOrAdmin(user.role)) {
-        promises.push(apiClient.get<ApiResponse<Session[]>>('/sessions'));
-        promises.push(apiClient.get<ApiResponse<ParentLog[]>>('/parent-logs?status=pending'));
+        // A page switched off for this role (Admin › Role access) answers 403.
+        const none = Promise.resolve({ data: { success: true, data: [] } });
+        promises.push(
+          canAccessPage(user, 'sessions') ? apiClient.get<ApiResponse<Session[]>>('/sessions') : none,
+          canAccessPage(user, 'logs') ? apiClient.get<ApiResponse<ParentLog[]>>('/parent-logs?status=pending') : none,
+        );
       }
 
       const results = await Promise.all(promises);

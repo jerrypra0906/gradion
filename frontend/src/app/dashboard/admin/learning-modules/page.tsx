@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse, LearningModuleCMS } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
@@ -181,7 +182,7 @@ export default function AdminLearningModulesPage() {
   };
 
   useEffect(() => {
-    if (user?.role === 'admin') fetchAll();
+    if (canAccessPage(user, 'learning_modules')) fetchAll();
   }, [user]);
 
   useEffect(() => {
@@ -282,7 +283,7 @@ export default function AdminLearningModulesPage() {
     }
   };
 
-  if (!user || user.role !== 'admin') return null;
+  if (!user || !canAccessPage(user, 'learning_modules')) return null;
 
   return (
     <DashboardLayout>

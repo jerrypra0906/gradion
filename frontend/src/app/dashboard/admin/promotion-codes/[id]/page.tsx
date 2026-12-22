@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 
@@ -53,7 +54,7 @@ export default function PromotionCodeDetailPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user && user.role === 'admin') {
+    if (user && canAccessPage(user, 'promotion_codes')) {
       fetchPromotionCode();
     }
   }, [user, id]);
@@ -102,7 +103,7 @@ export default function PromotionCodeDetailPage() {
     return <span className="px-3 py-1 text-sm font-medium bg-yellow-100 text-yellow-800 rounded">Not Started</span>;
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canAccessPage(user, 'promotion_codes')) {
     return (
       <DashboardLayout>
         <div className="p-6">

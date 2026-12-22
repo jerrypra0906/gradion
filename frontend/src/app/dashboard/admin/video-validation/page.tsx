@@ -12,6 +12,7 @@ import {
   AdminProgramVideoStats,
 } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/lib/pageAccess';
 import { clock, scoreClass } from '@/lib/videoValidation';
 
 type ReviewFilter = 'pending' | 'approved' | 'rejected' | 'all';
@@ -44,7 +45,7 @@ function StatusChip({ v }: { v: AdminProgramVideoListItem }) {
 
 export default function AdminVideoValidationPage() {
   const { user } = useAuthStore();
-  const canAccess = user?.role === 'admin';
+  const canAccess = canAccessPage(user, 'video_validation');
 
   const [filter, setFilter] = useState<ReviewFilter>('pending');
   const [search, setSearch] = useState('');
