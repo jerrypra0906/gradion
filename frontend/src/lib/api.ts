@@ -122,6 +122,14 @@ apiClient.interceptors.response.use(
   }
 );
 
+/**
+ * For CMS sections that have built-in default copy: a 404 only means "not
+ * customised", so resolve it (success: false) instead of raising an error.
+ */
+export const optionalContent = {
+  validateStatus: (status: number) => (status >= 200 && status < 300) || status === 404,
+};
+
 // API Response types
 export interface ApiResponse<T = unknown> {
   success: boolean;

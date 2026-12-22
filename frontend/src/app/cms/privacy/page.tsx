@@ -5,7 +5,7 @@ import { PublicHeader } from '@/components/layout/PublicHeader';
 import { LegalDocument } from '@/components/layout/LegalDocument';
 import { LandingFooter } from '@/components/landing/LandingFooter';
 import { useTranslation } from '@/hooks/useTranslation';
-import { apiClient, ApiResponse, CMSContent } from '@/lib/api';
+import { apiClient, ApiResponse, CMSContent, optionalContent } from '@/lib/api';
 import { PRIVACY_POLICY_HTML, PRIVACY_POLICY_UPDATED } from '@/content/privacyPolicy';
 
 // Only import DOMPurify on client side
@@ -33,7 +33,7 @@ export default function PrivacyPolicyPage() {
   const fetchCMSContent = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get<ApiResponse<CMSContent>>(`/cms/privacy?lang=${language === 'id' ? 'id' : 'en'}`).catch(() => null);
+      const response = await apiClient.get<ApiResponse<CMSContent>>(`/cms/privacy?lang=${language === 'id' ? 'id' : 'en'}`, optionalContent).catch(() => null);
       if (response?.data.success && response.data.data) {
         const rawHtml = response.data.data.content_html || '';
         const cleanHtml = DOMPurify ? DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } }) : rawHtml;

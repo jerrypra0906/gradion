@@ -18,6 +18,10 @@ const SAFE_USER_FACING_PATTERNS = [
   'Invalid or expired reset token',
   'This reset link has already been used',
   'Reset link has expired',
+  'Invalid or expired verification token',
+  'This verification link has already been used',
+  'Verification link has expired',
+  'before requesting another verification email',
 ];
 
 export function getUserFacingError(error: unknown, fallback: string): string {
