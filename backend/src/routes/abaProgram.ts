@@ -475,7 +475,9 @@ export async function abaProgramRoutes(
 
         if (!result.ok) {
           if (result.code) reply.code(result.code);
-          return { success: false, error: result.error };
+          // 'in_flight' tells the client another request is already writing
+          // this week, so it should wait rather than show an error.
+          return { success: false, error: result.error, ...(result.skipped ? { code: 'in_flight' } : {}) };
         }
 
         const week = await prisma.childAbaProgramWeek.findUnique({

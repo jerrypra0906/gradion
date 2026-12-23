@@ -383,7 +383,7 @@ export function ChildDetailPageContent() {
         setAbaError(response.data.error || 'Failed to generate program');
       }
     } catch (err: any) {
-      if (err.response?.status === 409) {
+      if (err.response?.status === 409 && err.response?.data?.code === 'in_flight') {
         // Another request (usually the background job started when the child
         // was created) is already writing this week. Keep showing "preparing"
         // and let the poll below pick the week up.
