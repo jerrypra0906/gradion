@@ -217,15 +217,19 @@ const SKEW_RELOAD_KEY = 'gradion_skew_reload_at';
 /**
  * A tab opened before a deploy still runs the old webpack runtime; when it
  * loads a chunk from the new build, webpack throws "Cannot read properties of
- * undefined (reading 'call')" (or a ChunkLoadError). A full reload picks up
+ * undefined (reading 'call')" (Safari: "undefined is not an object (evaluating
+ * 'a[e].call')") or a ChunkLoadError. A full reload picks up
  * the new build. Reload at most once a minute so a genuine, persistent bundle
  * error still falls through and gets reported.
  */
 function recoverFromVersionSkew(error: unknown, message: string): boolean {
   const err = error as { name?: string; stack?: string } | undefined;
   const isChunkLoad = err?.name === 'ChunkLoadError' || /Loading chunk [\w-]+ failed/.test(message);
+  // Chrome: "Cannot read properties of undefined (reading 'call')";
+  // Safari: "undefined is not an object (evaluating 'a[e].call')".
   const isRuntimeSkew =
-    message.includes("reading 'call'") && /\/_next\/static\/chunks\/webpack-/.test(err?.stack || '');
+    /reading 'call'|\.call'\)/.test(message) &&
+    /\/_next\/static\/chunks\/webpack-/.test(err?.stack || '');
   if (!isChunkLoad && !isRuntimeSkew) return false;
   try {
     const last = Number(sessionStorage.getItem(SKEW_RELOAD_KEY) || 0);
