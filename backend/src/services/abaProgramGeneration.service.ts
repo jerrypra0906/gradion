@@ -8,7 +8,7 @@ import {
   hasAIAccess,
   updateTokenUsage,
 } from './ai.service.js';
-import { generateWeeklyAbaPlanJson, reconcileGuidedFlow } from './abaProgram.service.js';
+import { generateWeeklyAbaPlanJson, reconcileGuidedFlow, weeklyPlanProblem } from './abaProgram.service.js';
 import {
   getCurationLearningExamples,
   listMasterPrograms,
@@ -39,6 +39,9 @@ function parseYmd(ymd: string): Date | null {
   const d = new Date(`${ymd}T00:00:00.000Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+
+/** A session started within this window counts as open and blocks an in-place refresh. */
+const OPEN_SESSION_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 export type GenerateAbaWeekResult =
   | { ok: true; weekId: number; tokensUsed: number; skipped?: false }
@@ -156,6 +159,34 @@ async function generateAbaWeekForChildInner(input: {
   // avg < 75% with every program run >= 6 times — in which case the old
   // programs carry over into the new plan. Refreshing the current program
   // (same week_start) is never gated.
+  // Refreshing a week in place swaps its programs, which breaks a practice
+  // session the parent has open right now (its videos point at the old
+  // program ids). Ask them to finish first. Older abandoned sessions don't block.
+  const sameWeek = await prisma.childAbaProgramWeek.findUnique({
+    where: { child_id_week_start: { child_id: input.childId, week_start: weekStart } },
+    select: { id: true },
+  });
+  if (sameWeek) {
+    const openSession = await prisma.childAbaProgramSession.findFirst({
+      where: {
+        week_id: sameWeek.id,
+        status: 'in_progress',
+        started_at: { gte: new Date(Date.now() - OPEN_SESSION_WINDOW_MS) },
+      },
+      select: { id: true },
+    });
+    if (openSession) {
+      return {
+        ok: false,
+        error:
+          input.lang === 'id'
+            ? 'Ada sesi latihan yang sedang berjalan untuk program ini. Selesaikan atau kirim sesi itu dulu, lalu segarkan program.'
+            : 'A practice session for this program is still in progress. Finish or submit it first, then refresh the program.',
+        code: 409,
+      };
+    }
+  }
+
   let carryOverPrograms: unknown | null = null;
   const latestWeek = await prisma.childAbaProgramWeek.findFirst({
     where: { child_id: input.childId },
@@ -259,11 +290,6 @@ async function generateAbaWeekForChildInner(input: {
     };
   }
 
-  await updateTokenUsage(input.userId, ai.tokensUsed, {
-    childId: input.childId,
-    feature: 'weekly_program',
-  });
-
   const syncedPlan = await syncWeeklyPlanToMasterPrograms({
     planJson: ai.json as any,
     language: input.lang,
@@ -271,6 +297,30 @@ async function generateAbaWeekForChildInner(input: {
   // Sync can remap program ids; make sure every program keeps runnable
   // guided activities before the plan is stored.
   const { plan } = reconcileGuidedFlow(syncedPlan);
+
+  // Never store (or overwrite an existing week with) an incomplete plan, and
+  // don't charge the family tokens for it.
+  const problem = weeklyPlanProblem(plan);
+  if (problem) {
+    logger.error(
+      { childId: input.childId, weekStart: input.weekStartYmd, problem, tokensUsed: ai.tokensUsed },
+      'AI returned an incomplete weekly plan — not saved'
+    );
+    return {
+      ok: false,
+      error:
+        input.lang === 'id'
+          ? 'AI mengembalikan program yang tidak lengkap, jadi tidak disimpan. Program sebelumnya tetap berlaku. Silakan coba lagi.'
+          : 'The AI returned an incomplete program, so it was not saved. The current program is unchanged. Please try again.',
+      code: 502,
+    };
+  }
+
+  await updateTokenUsage(input.userId, ai.tokensUsed, {
+    childId: input.childId,
+    feature: 'weekly_program',
+  });
+
   const mainstream = Boolean(plan?.mainstream_goal_met);
 
   await syncAutismCaseFromWeeklyPlan({

@@ -65,6 +65,23 @@ ${JSON.stringify(input.fromPlanJson)}
  * Pure function apart from the injected redirect map; returns whether anything
  * changed so callers can decide to persist.
  */
+/**
+ * Why a generated weekly plan can't be stored, or null when it is usable.
+ * A plan without programs breaks practice: guided activities and practice
+ * videos are tied to program ids, so every upload would be rejected.
+ */
+export function weeklyPlanProblem(plan: any): string | null {
+  const programs: any[] = Array.isArray(plan?.programs) ? plan.programs : [];
+  const withIds = programs.filter((p) => p?.id != null && String(p.id).trim() !== '');
+  if (withIds.length === 0) return 'plan has no programs';
+  const flow: any[] = Array.isArray(plan?.daily_guided_flow) ? plan.daily_guided_flow : [];
+  const activities = flow.flatMap((d) => (Array.isArray(d?.activities) ? d.activities : []));
+  if (activities.length === 0) return 'plan has no guided activities';
+  // Activities linked to ids outside the plan are common in good plans
+  // (warm-ups, general routines), so they are not rejected here.
+  return null;
+}
+
 export function reconcileGuidedFlow(
   plan: any,
   idRedirects?: Map<string, string>
