@@ -91,9 +91,19 @@ apiClient.interceptors.response.use(
     
     // Report real failures for admin triage. 401s are routine (expired
     // session) and analytics endpoints are skipped to avoid feedback loops.
+    // Requests the browser aborted (the user navigated away, reloaded or the
+    // mobile tab was suspended) or that the app cancelled are not failures.
     const status = error.response?.status;
     const failedUrl = error.config?.url || '';
-    if (typeof window !== 'undefined' && status !== 401 && !failedUrl.includes('/analytics/')) {
+    const abortedByClient =
+      error.code === 'ERR_CANCELED' ||
+      (error.code === 'ECONNABORTED' && error.message === 'Request aborted');
+    if (
+      typeof window !== 'undefined' &&
+      status !== 401 &&
+      !abortedByClient &&
+      !failedUrl.includes('/analytics/')
+    ) {
       const serverError = (error.response?.data as { error?: string } | undefined)?.error;
       void import('@/lib/analytics')
         .then(({ reportError }) =>
