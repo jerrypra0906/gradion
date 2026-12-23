@@ -91,8 +91,9 @@ export default function ModuleDetailPage() {
       if (playerRef.current) return;
 
       playerRef.current = new window.YT.Player(playerHostRef.current, {
-        height: '390',
-        width: '640',
+        // Fill the 16:9 wrapper so the player fits phone screens.
+        height: '100%',
+        width: '100%',
         videoId: vid,
         playerVars: {
           rel: 0,
@@ -101,8 +102,9 @@ export default function ModuleDetailPage() {
           cc_load_policy: 1,
           cc_lang_pref: language === 'id' ? 'id' : 'en',
           hl: language === 'id' ? 'id' : 'en',
-          // Limit ways out of Gradion
-          fs: 0,
+          // Fullscreen keeps the viewer in Gradion and is needed on phones
+          // (parents reported they could not enlarge the video).
+          fs: 1,
         },
         events: {
           onStateChange: (ev: any) => {
@@ -254,7 +256,9 @@ export default function ModuleDetailPage() {
                 </div>
                 <div className="p-4">
                   <div className="relative">
-                    <div ref={playerHostRef} />
+                    <div className="aspect-video w-full">
+                      <div ref={playerHostRef} />
+                    </div>
                     {/* Block the top-right YouTube overlay controls (share/watch/copy) */}
                     <div
                       className="absolute top-0 right-0 h-16 w-44"
