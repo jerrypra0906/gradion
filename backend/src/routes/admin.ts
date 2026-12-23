@@ -18,7 +18,13 @@ import {
   updateMasterProgram,
 } from '../services/abaMasterProgram.service.js';
 import { healWeekPlans } from './abaProgram.js';
-import { getEngagementReport, getErrorReport } from '../services/analytics.service.js';
+import {
+  ERROR_STATUSES,
+  ErrorStatusFilter,
+  getEngagementReport,
+  getErrorReport,
+  setErrorStatus,
+} from '../services/analytics.service.js';
 import {
   BUG_STATUSES,
   BugStatus,
@@ -1052,12 +1058,46 @@ export async function adminRoutes(
     { preHandler: [authenticate, requirePage('analytics')] },
     async (request) => {
       const range = parseAnalyticsRange(request.query);
-      const q = (request.query || {}) as { days?: string };
+      const q = (request.query || {}) as { days?: string; status?: string };
       const days = range
         ? Math.min(365, range.days)
         : Math.min(90, Math.max(1, parseInt(String(q.days || '7'), 10) || 7));
-      const data = await getErrorReport(days);
+      const status: ErrorStatusFilter = (ERROR_STATUSES as readonly string[]).includes(String(q.status))
+        ? (q.status as ErrorStatusFilter)
+        : 'all';
+      const data = await getErrorReport(days, status);
       return { success: true, data };
+    }
+  );
+
+  // Mark an error group open / closed (fixed) / ignored (admin only)
+  fastify.patch(
+    '/analytics/errors/:fingerprint',
+    { preHandler: [authenticate, requirePage('analytics')] },
+    async (request, reply) => {
+      const fingerprint = String((request.params as { fingerprint: string }).fingerprint || '');
+      const parsed = z
+        .object({
+          status: z.enum(ERROR_STATUSES),
+          note: z.string().max(1000).nullable().optional(),
+        })
+        .safeParse(request.body);
+      if (!/^[a-f0-9]{8,64}$/.test(fingerprint) || !parsed.success) {
+        reply.code(400);
+        return { success: false, error: 'Invalid update' };
+      }
+      const exists = await prisma.analyticsError.findFirst({ where: { fingerprint }, select: { id: true } });
+      if (!exists) {
+        reply.code(404);
+        return { success: false, error: 'Error group not found' };
+      }
+      const updated = await setErrorStatus({
+        fingerprint,
+        status: parsed.data.status,
+        note: parsed.data.note,
+        userId: (request as AuthenticatedRequest).user?.id ?? null,
+      });
+      return { success: true, data: updated };
     }
   );
 

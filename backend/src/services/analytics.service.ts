@@ -157,6 +157,16 @@ export async function recordError(input: {
     },
   });
 
+  // A closed (fixed) problem that happens again is not fixed: reopen it.
+  try {
+    await prisma.analyticsErrorStatus.updateMany({
+      where: { fingerprint, status: 'closed', closed_at: { lt: row.created_at } },
+      data: { status: 'open', note: `Reopened: happened again on ${row.created_at.toISOString()}` },
+    });
+  } catch (err) {
+    logger.warn({ err, fingerprint }, 'Failed to reopen closed error group');
+  }
+
   let notified = false;
   try {
     const since = new Date(Date.now() - ALERT_THROTTLE_MS);
@@ -346,8 +356,12 @@ export async function getEngagementReport(days: number) {
   };
 }
 
-/** Errors grouped by fingerprint over the last N days. */
-export async function getErrorReport(days: number) {
+export const ERROR_STATUSES = ['open', 'closed', 'ignored'] as const;
+export type ErrorStatus = (typeof ERROR_STATUSES)[number];
+export type ErrorStatusFilter = ErrorStatus | 'all';
+
+/** Errors grouped by fingerprint over the last N days, with their triage status. */
+export async function getErrorReport(days: number, statusFilter: ErrorStatusFilter = 'all') {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
   const groups = await prisma.$queryRaw<
@@ -361,29 +375,60 @@ export async function getErrorReport(days: number) {
       occurrences: bigint;
       affected_users: bigint;
       last_seen: Date;
+      status: string;
+      note: string | null;
+      closed_at: Date | null;
     }>
   >`
-    SELECT fingerprint,
-           MIN(source)   AS source,
-           MIN(path)     AS path,
-           MIN(name)     AS name,
-           MIN(message)  AS message,
-           MIN(status_code) AS status_code,
-           COUNT(*)      AS occurrences,
-           COUNT(DISTINCT user_id) AS affected_users,
-           MAX(created_at) AS last_seen
-    FROM analytics_errors
-    WHERE created_at >= ${since}
-    GROUP BY fingerprint
-    ORDER BY MAX(created_at) DESC
-    LIMIT 50
+    SELECT g.*,
+           COALESCE(s.status, 'open') AS status,
+           s.note,
+           s.closed_at
+    FROM (
+      SELECT fingerprint,
+             MIN(source)   AS source,
+             MIN(path)     AS path,
+             MIN(name)     AS name,
+             MIN(message)  AS message,
+             MIN(status_code) AS status_code,
+             COUNT(*)      AS occurrences,
+             COUNT(DISTINCT user_id) AS affected_users,
+             MAX(created_at) AS last_seen
+      FROM analytics_errors
+      WHERE created_at >= ${since}
+      GROUP BY fingerprint
+    ) g
+    LEFT JOIN analytics_error_status s ON s.fingerprint = g.fingerprint
+    WHERE ${statusFilter}::text = 'all' OR COALESCE(s.status, 'open') = ${statusFilter}::text
+    ORDER BY g.last_seen DESC
+    LIMIT 100
   `;
 
-  const total = await prisma.analyticsError.count({ where: { created_at: { gte: since } } });
+  // Group counts per status for the filter tabs (whole range, not just this page).
+  const countRows = await prisma.$queryRaw<Array<{ status: string; groups: bigint; occurrences: bigint }>>`
+    SELECT COALESCE(s.status, 'open') AS status,
+           COUNT(*) AS groups,
+           SUM(g.n) AS occurrences
+    FROM (
+      SELECT fingerprint, COUNT(*) AS n
+      FROM analytics_errors
+      WHERE created_at >= ${since}
+      GROUP BY fingerprint
+    ) g
+    LEFT JOIN analytics_error_status s ON s.fingerprint = g.fingerprint
+    GROUP BY 1
+  `;
+  const counts: Record<ErrorStatus, number> = { open: 0, closed: 0, ignored: 0 };
+  let total = 0;
+  for (const r of countRows) {
+    if ((ERROR_STATUSES as readonly string[]).includes(r.status)) counts[r.status as ErrorStatus] = Number(r.groups);
+    total += Number(r.occurrences);
+  }
 
   return {
     range_days: days,
     total,
+    counts,
     groups: groups.map((g) => ({
       fingerprint: g.fingerprint,
       source: g.source,
@@ -394,6 +439,30 @@ export async function getErrorReport(days: number) {
       occurrences: Number(g.occurrences),
       affected_users: Number(g.affected_users),
       last_seen: g.last_seen,
+      status: g.status as ErrorStatus,
+      note: g.note,
+      closed_at: g.closed_at,
     })),
   };
+}
+
+/** Set the triage status of one error group. */
+export async function setErrorStatus(input: {
+  fingerprint: string;
+  status: ErrorStatus;
+  note?: string | null;
+  userId?: number | null;
+}) {
+  const closed_at = input.status === 'open' ? null : new Date();
+  const data = {
+    status: input.status,
+    note: input.note === undefined ? undefined : input.note?.trim().slice(0, 1000) || null,
+    closed_at,
+    updated_by: input.userId ?? null,
+  };
+  return prisma.analyticsErrorStatus.upsert({
+    where: { fingerprint: input.fingerprint },
+    create: { fingerprint: input.fingerprint, ...data },
+    update: data,
+  });
 }
