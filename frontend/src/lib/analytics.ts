@@ -212,6 +212,32 @@ export function reportError(input: {
 
 let globalHandlersInstalled = false;
 
+const SKEW_RELOAD_KEY = 'gradion_skew_reload_at';
+
+/**
+ * A tab opened before a deploy still runs the old webpack runtime; when it
+ * loads a chunk from the new build, webpack throws "Cannot read properties of
+ * undefined (reading 'call')" (or a ChunkLoadError). A full reload picks up
+ * the new build. Reload at most once a minute so a genuine, persistent bundle
+ * error still falls through and gets reported.
+ */
+function recoverFromVersionSkew(error: unknown, message: string): boolean {
+  const err = error as { name?: string; stack?: string } | undefined;
+  const isChunkLoad = err?.name === 'ChunkLoadError' || /Loading chunk [\w-]+ failed/.test(message);
+  const isRuntimeSkew =
+    message.includes("reading 'call'") && /\/_next\/static\/chunks\/webpack-/.test(err?.stack || '');
+  if (!isChunkLoad && !isRuntimeSkew) return false;
+  try {
+    const last = Number(sessionStorage.getItem(SKEW_RELOAD_KEY) || 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem(SKEW_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 /** Capture uncaught exceptions and unhandled promise rejections once. */
 export function installGlobalErrorCapture() {
   if (typeof window === 'undefined' || globalHandlersInstalled) return;
@@ -219,6 +245,7 @@ export function installGlobalErrorCapture() {
 
   window.addEventListener('error', (event) => {
     if (!event?.message) return;
+    if (recoverFromVersionSkew(event.error, event.message)) return;
     reportError({
       source: 'client',
       name: event.error?.name || 'Error',
@@ -231,6 +258,7 @@ export function installGlobalErrorCapture() {
     const reason = event?.reason;
     const message =
       typeof reason === 'string' ? reason : reason?.message || 'Unhandled promise rejection';
+    if (recoverFromVersionSkew(reason, message)) return;
     reportError({
       source: 'client',
       name: reason?.name || 'UnhandledRejection',
