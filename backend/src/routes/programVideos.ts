@@ -23,6 +23,7 @@ import {
   kickProgramVideoWorker,
   loadProgramGuidance,
   normalizeReport,
+  resolvePlanProgram,
 } from '../services/programVideoAnalysis.service.js';
 import {
   CONSENT_VERSIONS,
@@ -361,10 +362,7 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
         };
       }
 
-      const programs = (session.week.plan_json as { programs?: any[] } | null)?.programs;
-      const program = Array.isArray(programs)
-        ? programs.find((p) => String(p?.id) === body.program_id)
-        : null;
+      const program = await resolvePlanProgram(session.week.plan_json, body.program_id);
       if (!program) {
         reply.code(400);
         return { success: false, error: 'Program not found in this weekly plan' };
