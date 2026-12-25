@@ -114,7 +114,7 @@ export async function contactRoutes(
         reply.code(400);
         return {
           success: false,
-          error: `Validation error: ${error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')}`,
+          error: `Validation error: ${error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')}`,
         };
       }
 

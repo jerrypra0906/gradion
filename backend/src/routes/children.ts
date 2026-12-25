@@ -559,7 +559,7 @@ export async function childrenRoutes(
           success: false,
           error:
             error instanceof z.ZodError
-              ? error.errors.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; ')
+              ? error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; ')
               : 'Invalid child data',
         };
       }

@@ -1,6 +1,6 @@
 # Multi-stage build for production optimization
 # Debian (glibc): Alpine/musl can break isomorphic-dompurify → whatwg-url during `next build` prerender.
-FROM node:20-bookworm-slim AS base
+FROM node:22-bookworm-slim AS base
 
 FROM base AS deps
 WORKDIR /app

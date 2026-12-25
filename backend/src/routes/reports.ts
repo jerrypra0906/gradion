@@ -720,7 +720,7 @@ export async function reportsRoutes(
       const aiResult = await generateReportSummary(reportData);
 
       if (!aiResult) {
-        logger.error('AI summary generation returned null for child', child_id);
+        logger.error({ child_id }, 'AI summary generation returned null for child');
         reply.code(500);
         return {
           success: false,

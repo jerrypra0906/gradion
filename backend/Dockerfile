@@ -1,6 +1,6 @@
 # Single-path build for small EC2 (full npm ci for compile, prune dev deps after)
 
-FROM node:20-bookworm-slim AS base
+FROM node:22-bookworm-slim AS base
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates wget \
   && rm -rf /var/lib/apt/lists/*
