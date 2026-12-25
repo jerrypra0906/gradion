@@ -213,12 +213,50 @@ export type ProgramGuidance = {
   guided_activity_steps: string[];
 };
 
+/** True when one of the plan's guided activities is linked to this program id. */
+function planFlowLinksProgram(plan: any, programId: string): boolean {
+  const flow = Array.isArray(plan?.daily_guided_flow) ? plan.daily_guided_flow : [];
+  return flow.some(
+    (day: any) =>
+      Array.isArray(day?.activities) &&
+      day.activities.some((a: any) => String(a?.linked_program_id || '') === programId),
+  );
+}
+
+/**
+ * The program a practice video belongs to. Usually it is in `plan.programs`,
+ * but generated plans often link guided activities to library programs that
+ * the plan's `programs` list leaves out: those resolve from the master library,
+ * and only when this plan's guided flow links to them.
+ */
+export async function resolvePlanProgram(planJson: unknown, programId: string): Promise<any | null> {
+  const plan = planJson as any;
+  const listed = Array.isArray(plan?.programs)
+    ? plan.programs.find((p: any) => String(p?.id) === programId)
+    : null;
+  if (listed) return listed;
+  if (!planFlowLinksProgram(plan, programId)) return null;
+  return prisma.abaMasterProgram.findUnique({
+    where: { id: programId },
+    select: {
+      id: true,
+      name: true,
+      domain: true,
+      rationale: true,
+      targets: true,
+      materials: true,
+      steps: true,
+      prompts: true,
+      mastery_criteria: true,
+      recommended_trials_per_day: true,
+    },
+  });
+}
+
 /** The program's "About this program" + "Guide", as the parent saw it. */
 export async function loadProgramGuidance(planJson: unknown, programId: string): Promise<ProgramGuidance | null> {
   const [plan] = (await overlayMasterTeachingFields([planJson])) as any[];
-  const program = Array.isArray(plan?.programs)
-    ? plan.programs.find((p: any) => String(p?.id) === programId)
-    : null;
+  const program = await resolvePlanProgram(plan, programId);
   if (!program) return null;
 
   const activitySteps: string[] = [];

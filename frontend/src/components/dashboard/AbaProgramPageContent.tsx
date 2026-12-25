@@ -521,6 +521,28 @@ export function AbaProgramPageContent() {
     );
   }
 
+  // A session reopened from history or an old tab after it was submitted is
+  // final: the server ignores its autosaves and rejects its videos, so any
+  // practice recorded here would be lost. Send the parent back to start a new run.
+  const urlSession = week.sessions?.find((s) => s.id === sessionId) || null;
+  if (urlSession && urlSession.status !== 'in_progress') {
+    return (
+      <DashboardLayout>
+        <div className="mx-auto max-w-3xl space-y-4">
+          <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
+            {language === 'id'
+              ? 'Sesi latihan ini sudah dikirim. Kembali ke halaman anak untuk memulai sesi latihan baru.'
+              : 'This practice session has already been submitted. Go back to the child page to start a new practice session.'}
+          </div>
+          <Button variant="outline" onClick={() => router.push(`/dashboard/children/${childId}`)}>
+            <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
+            {t('back')}
+          </Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   if (!current) {
     return (
       <DashboardLayout>
