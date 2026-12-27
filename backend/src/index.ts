@@ -33,7 +33,11 @@ import { abaProgramRoutes } from './routes/abaProgram.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { programVideosRoutes } from './routes/programVideos.js';
 import { startProgramVideoWorker } from './services/programVideoAnalysis.service.js';
-import { purgeExpiredProgramVideos } from './services/programVideoRetention.service.js';
+import {
+  purgeExpiredProgramVideos,
+  purgeOrphanProgramVideoFiles,
+  runScheduledObjectDeletions,
+} from './services/programVideoRetention.service.js';
 import { purgeOldBugScreenshots } from './services/bugReport.service.js';
 import { roleAccessRoutes } from './routes/roleAccess.js';
 import { bugReportRoutes } from './routes/bugReports.js';
@@ -304,6 +308,17 @@ async function start() {
         utcHour: wibHourToUtc(2),
         utcMinute: 0,
         run: () => purgeExpiredProgramVideos().then(() => undefined),
+      },
+      // Delete practice-video files that no video row points to (late uploads
+      // of a replaced video, half-failed deletes).
+      {
+        name: 'program-video-orphan-files',
+        utcHour: wibHourToUtc(2),
+        utcMinute: 30,
+        run: () =>
+          runScheduledObjectDeletions()
+            .then(() => purgeOrphanProgramVideoFiles())
+            .then(() => undefined),
       },
       // Delete bug-report screenshots older than 90 days (or on closed accounts).
       {

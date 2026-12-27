@@ -1055,3 +1055,14 @@ model RolePageAccess {
   @@unique([role, page_key])
   @@map("role_page_access")
 }
+
+/// Storage keys to delete again later (late uploads of replaced practice videos).
+model PrivateObjectDeletion {
+  key          String   @id
+  delete_after DateTime
+  attempts     Int      @default(0)
+  created_at   DateTime @default(now())
+
+  @@index([delete_after])
+  @@map("private_object_deletions")
+}

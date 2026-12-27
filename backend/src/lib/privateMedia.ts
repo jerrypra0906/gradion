@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createWriteStream, promises as fs } from 'fs';
@@ -161,6 +162,43 @@ export async function deleteObject(key: string): Promise<void> {
     return;
   }
   await fs.rm(localPath(key), { force: true });
+}
+
+/** Every stored private object under a prefix (e.g. 'program-videos/'), with its age. */
+export async function listPrivateObjects(prefix: string): Promise<Array<{ key: string; lastModified: Date }>> {
+  const clean = normalizeKey(prefix);
+  const out: Array<{ key: string; lastModified: Date }> = [];
+  if (privateMediaBackend() === 's3') {
+    let token: string | undefined;
+    do {
+      const page = await getS3Client().send(
+        new ListObjectsV2Command({ Bucket: config.storage.awsS3Bucket!, Prefix: clean, ContinuationToken: token }),
+      );
+      for (const o of page.Contents ?? []) {
+        if (o.Key) out.push({ key: o.Key, lastModified: o.LastModified ?? new Date() });
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return out;
+  }
+  const walk = async (dir: string): Promise<void> => {
+    let entries: import('fs').Dirent[];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return; // folder not created yet
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) await walk(full);
+      else if (e.isFile()) {
+        const st = await fs.stat(full);
+        out.push({ key: path.relative(LOCAL_PRIVATE_ROOT, full).split(path.sep).join('/'), lastModified: st.mtime });
+      }
+    }
+  };
+  await walk(localPath(clean));
+  return out;
 }
 
 // --- Playback ---------------------------------------------------------------
