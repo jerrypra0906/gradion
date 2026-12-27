@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { jsonrepair } from 'jsonrepair';
 import { GoogleGenerativeAI, type Part } from '@google/generative-ai';
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config/env.js';
@@ -951,6 +952,50 @@ ${languageInstruction}`;
   }
 }
 
+/**
+ * Where and why model text fails JSON.parse — the error position plus the text
+ * around it, so a broken plan can be diagnosed from the logs.
+ */
+export function describeJsonParseFailure(raw: string): { error: string; snippet: string | null } {
+  const text = raw.trim();
+  const candidate = extractFirstJsonObject(text) ?? text;
+  try {
+    JSON.parse(candidate);
+    return { error: 'parsed (only after extraction)', snippet: null };
+  } catch (err: any) {
+    const message = String(err?.message || err);
+    const m = /position (\d+)/.exec(message);
+    const pos = m ? Number(m[1]) : null;
+    const snippet =
+      pos === null ? candidate.slice(0, 200) : candidate.slice(Math.max(0, pos - 120), pos + 80);
+    return { error: message.slice(0, 200), snippet };
+  }
+}
+
+/**
+ * Parse model JSON; if it is slightly broken (unescaped quotes, trailing
+ * commas, raw newlines, comments, missing brackets), repair it locally first —
+ * instant and free, unlike another AI round trip.
+ */
+export function parseJsonObjectFromModelTextWithRepair(
+  raw: string,
+  opts: { allowRepair?: boolean } = {}
+): { json: unknown; repaired: boolean } {
+  try {
+    return { json: parseJsonObjectFromModelText(raw), repaired: false };
+  } catch (firstErr) {
+    // A cut-off answer would be "completed" into a partial object; let the
+    // caller's retry path handle truncation instead.
+    if (opts.allowRepair === false) throw firstErr;
+    const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    const start = trimmed.indexOf('{');
+    if (start < 0) throw firstErr;
+    const json = JSON.parse(jsonrepair(trimmed.slice(start)));
+    if (!json || typeof json !== 'object' || Array.isArray(json)) throw firstErr;
+    return { json, repaired: true };
+  }
+}
+
 export function parseJsonObjectFromModelText(raw: string): unknown {
   const trimmed = raw.trim();
   try {
@@ -998,20 +1043,19 @@ export async function generateStructuredJsonFromPrompt(params: {
   const maxOut = params.maxOutputTokens ?? 1200;
   const temperature = params.temperature ?? 0.35;
 
-  const claude =
-    (await generateTextClaude(params.systemInstruction, params.userText, {
-      maxTokens: maxOut,
-      temperature,
-    })) || null;
-
-  const gemini =
-    (await generateJsonGemini(
-      params.systemInstruction,
-      [{ text: params.userText }],
-      { maxOutputTokens: maxOut, temperature }
-    )) ||
-    null;
-
+  // Providers are tried in order and only on failure: calling all of them
+  // every time doubled the wait (weekly plans ran past the 300 s proxy limit)
+  // and the AI cost, for an answer that was then thrown away.
+  const claude = await generateTextClaude(params.systemInstruction, params.userText, {
+    maxTokens: maxOut,
+    temperature,
+  });
+  const gemini = claude
+    ? null
+    : await generateJsonGemini(params.systemInstruction, [{ text: params.userText }], {
+        maxOutputTokens: maxOut,
+        temperature,
+      });
   const first =
     claude ||
     gemini ||
@@ -1025,35 +1069,51 @@ export async function generateStructuredJsonFromPrompt(params: {
   const provider = claude ? 'Anthropic' : gemini ? 'Gemini' : 'OpenAI';
 
   try {
-    const json = parseJsonObjectFromModelText(first.text);
+    const { json, repaired } = parseJsonObjectFromModelTextWithRepair(first.text, {
+      allowRepair: !first.truncated,
+    });
+    if (repaired) {
+      const why = describeJsonParseFailure(first.text);
+      logger.warn(
+        { provider, maxOut, textLength: first.text.length, parseError: why.error, around: why.snippet },
+        'Model JSON was invalid; repaired locally'
+      );
+    }
     return { json, rawText: first.text, tokensUsed: first.tokensUsed };
-  } catch (err: any) {
-    // Diagnosable failures: a truncated output (hit maxOut) can never parse,
-    // and the tail shows where/why parsing broke.
+  } catch {
+    // Diagnosable failures: a truncated output (hit maxOut) can never parse;
+    // the error position and the text around it show where/why it broke.
+    const why = describeJsonParseFailure(first.text);
     logger.warn(
       {
         provider,
         maxOut,
         truncated: Boolean(first.truncated),
         textLength: first.text.length,
+        parseError: why.error,
+        around: why.snippet,
         textTail: first.text.slice(-160),
       },
-      'Model JSON output failed to parse'
+      'Model JSON output failed to parse, even after local repair'
     );
     lastTextGenerationError = `${provider}: returned invalid JSON (${first.text.length} chars${
       first.truncated ? `, TRUNCATED at ${maxOut} output tokens` : ''
     })`;
 
-    // One repair attempt (common when models return markdown or slightly
-    // invalid JSON). The repair needs at least as much room as the original —
-    // a smaller cap re-truncates and can never succeed.
-    const repaired = await repairJsonToSingleObjectClaude(first.text, Math.max(1800, maxOut));
-    if (!repaired) return null;
+    // One AI repair attempt. The repair needs at least as much room as the
+    // original — a smaller cap re-truncates and can never succeed.
+    const repairedText = await repairJsonToSingleObjectClaude(first.text, Math.max(1800, maxOut));
+    if (!repairedText) return null;
     try {
-      const json = parseJsonObjectFromModelText(repaired);
-      return { json, rawText: repaired, tokensUsed: first.tokensUsed };
+      const { json } = parseJsonObjectFromModelTextWithRepair(repairedText);
+      return { json, rawText: repairedText, tokensUsed: first.tokensUsed };
     } catch {
-      // One more attempt: force a full rewrite into valid JSON (not a repair).
+      // The repair often echoes the same broken text; another rewrite of it
+      // only burns minutes. Hand back to the caller's own fallback instead.
+      if (repairedText.trim() === first.text.trim()) {
+        logger.warn({ provider, maxOut }, 'Model JSON repair echoed the input unchanged');
+        return null;
+      }
       const rewriteSystem =
         'You output STRICT valid JSON only (single JSON object). No markdown, no prose.';
       const rewriteUser = `Rewrite the following into ONE valid JSON object.\n\nIf content is not recoverable, create the smallest valid JSON object that matches the intended schema and preserves as much meaning as possible.\n\n--- INPUT ---\n${first.text}\n--- END INPUT ---`;
@@ -1063,13 +1123,14 @@ export async function generateStructuredJsonFromPrompt(params: {
       });
       if (!rewritten?.text) return null;
       try {
-        const json = parseJsonObjectFromModelText(rewritten.text);
+        const { json } = parseJsonObjectFromModelTextWithRepair(rewritten.text);
         return { json, rawText: rewritten.text, tokensUsed: first.tokensUsed };
       } catch {
         // Give the caller its own fallback path (smaller prompt) instead of
         // throwing an opaque 500 out of the route handler.
+        const whyRewrite = describeJsonParseFailure(rewritten.text);
         logger.warn(
-          { provider, maxOut, rewriteTail: rewritten.text.slice(-160) },
+          { provider, maxOut, parseError: whyRewrite.error, around: whyRewrite.snippet },
           'Model JSON rewrite also failed to parse'
         );
         return null;
