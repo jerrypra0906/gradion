@@ -7,6 +7,7 @@ import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '..
 import { config } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { formatErrorMessage } from '../utils/errorResponse.js';
+import { scheduleObjectDeletion } from '../services/programVideoRetention.service.js';
 import {
   createPlaybackUrl,
   createUploadTarget,
@@ -66,6 +67,14 @@ async function planEnded(childId: number): Promise<boolean> {
 }
 
 const DELETABLE_BY_PARENT = new Set(['awaiting_upload', 'uploaded']);
+
+/** Shown when an upload finishes after its video was replaced by a newer one. */
+function replacedMessage(request: { headers: Record<string, unknown> }): string {
+  const lang = String(request.headers['accept-language'] || '').toLowerCase();
+  return lang.startsWith('id')
+    ? 'Video ini sudah diganti dengan video yang lebih baru untuk program yang sama, jadi tidak disimpan.'
+    : 'This video was replaced by a newer one for the same program, so it was not saved.';
+}
 const REVIEWABLE = new Set(['analyzed', 'manual_review']);
 
 const initSchema = z.object({
@@ -405,6 +414,14 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
           logger.warn({ err, videoId: existing.id }, 'Failed to delete replaced practice video'),
         );
         await prisma.abaProgramVideo.delete({ where: { id: existing.id } });
+        // A slow upload of the replaced video can still finish and re-create
+        // its file (S3 accepts a presigned PUT that started in time). Delete
+        // the key again once any such upload must be over.
+        if (existing.status === 'awaiting_upload') {
+          await scheduleObjectDeletion(existing.storage_key).catch((err) =>
+            logger.warn({ err, videoId: existing.id }, 'Failed to schedule re-delete of replaced video'),
+          );
+        }
       }
 
       const safeProgram = body.program_id.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -478,6 +495,20 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
         reply.code(413);
         return { success: false, error: `Video is too large (max ${config.programVideos.maxFileMb} MB).` };
       }
+      // A slow upload can finish after the parent replaced (or removed) this
+      // video. Its row is gone by then, so the file would be stored with nothing
+      // pointing at it: delete it now.
+      const current = await prisma.abaProgramVideo.findUnique({
+        where: { id: video.id },
+        select: { storage_key: true, status: true },
+      });
+      if (!current || current.storage_key !== video.storage_key || current.status !== 'awaiting_upload') {
+        await deleteObject(video.storage_key).catch((err) =>
+          logger.warn({ err, videoId: video.id }, 'Failed to delete late upload of a replaced video'),
+        );
+        reply.code(409);
+        return { success: false, error: replacedMessage(request), code: 'replaced' };
+      }
       return { success: true, data: { stored: true } };
     } catch (error) {
       logger.error({ err: error }, 'Failed to store practice video locally');
@@ -494,7 +525,13 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       const video = Number.isNaN(id)
         ? null
         : await prisma.abaProgramVideo.findUnique({ where: { id }, include: { session: true } });
-      if (!video || video.uploader_id !== user.id) {
+      if (!video) {
+        // Replaced by a newer upload (or removed) while this one was still
+        // uploading. Not an error for the parent: the newer video is kept.
+        reply.code(410);
+        return { success: false, error: replacedMessage(request), code: 'replaced' };
+      }
+      if (video.uploader_id !== user.id) {
         reply.code(404);
         return { success: false, error: 'Video not found' };
       }
@@ -542,6 +579,9 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       logger.warn({ err, videoId: video.id }, 'Failed to delete practice video file'),
     );
     await prisma.abaProgramVideo.delete({ where: { id: video.id } });
+    if (video.status === 'awaiting_upload') {
+      await scheduleObjectDeletion(video.storage_key).catch(() => {});
+    }
     return { success: true, data: { deleted: true } };
   });
 

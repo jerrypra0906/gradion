@@ -270,6 +270,28 @@ export function ProgramVideoCapture({
           setPlanEnded(true);
           return;
         }
+        // A newer video for this program was uploaded (e.g. from another tab)
+        // while this one was still uploading: show the newer one instead.
+        if (e?.response?.data?.code === 'replaced') {
+          setError(
+            isId
+              ? 'Video ini sudah diganti dengan video yang lebih baru untuk program yang sama. Video terbaru yang disimpan.'
+              : 'This video was replaced by a newer one for the same program. The newest video is kept.',
+          );
+          try {
+            const list = await apiClient.get<ApiResponse<{ videos: ProgramVideo[] }>>(
+              `/program-videos/session/${sessionId}`,
+            );
+            if (list.data.success && list.data.data) {
+              const map: Record<string, ProgramVideo> = {};
+              for (const v of list.data.data.videos) map[v.program_id] = v;
+              setVideos(map);
+            }
+          } catch {
+            // The list refreshes on the next visit.
+          }
+          return;
+        }
         setError(
           e?.response?.data?.error ||
             e?.message ||

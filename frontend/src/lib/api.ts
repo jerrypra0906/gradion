@@ -98,10 +98,14 @@ apiClient.interceptors.response.use(
     const abortedByClient =
       error.code === 'ERR_CANCELED' ||
       (error.code === 'ECONNABORTED' && error.message === 'Request aborted');
+    // Outcomes the app handles on purpose, not failures to triage.
+    const expectedCode = (error.response?.data as { code?: string } | undefined)?.code;
+    const expected = expectedCode === 'replaced';
     if (
       typeof window !== 'undefined' &&
       status !== 401 &&
       !abortedByClient &&
+      !expected &&
       !failedUrl.includes('/analytics/')
     ) {
       const serverError = (error.response?.data as { error?: string } | undefined)?.error;
