@@ -806,7 +806,13 @@ export interface AdminAnalytics {
     };
   };
   ai_usage: {
+    /** Spent in the chosen range (all time without one). */
     total_tokens_used: number;
+    /** Everything ever spent; unaffected by resets and renewals. */
+    lifetime_tokens_used: number;
+    /** Sum of wallet balances, which do reset. */
+    current_period_usage: number;
+    ai_users: number;
     total_token_limit: number;
     avg_tokens_per_user: number;
     estimated_cost_usd: string;
@@ -819,6 +825,7 @@ export interface AdminAnalytics {
     top_users: Array<{
       user: User;
       tokens_used: number;
+      current_usage: number;
       monthly_limit: number;
     }>;
   };

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { config } from '../config/env.js';
 import { logger } from '../utils/logger.js';
@@ -277,81 +278,141 @@ async function sendErrorAlert(input: {
   }
 }
 
+export const AUDIENCES = ['customers', 'parent', 'visitor', 'team'] as const;
+/** customers = parents + signed-out visitors, i.e. everyone except our own team. */
+export type Audience = (typeof AUDIENCES)[number];
+
+/** A visit with activity this recently may still be going on, so it has not "dropped off". */
+const VISIT_IDLE_MS = 30 * 60 * 1000;
+
+type Period = { from: Date; to: Date } | null;
+
 /**
- * Engagement + drop-off report over the last N days.
- * Drop-off = share of views of a page that were the last page of the session.
+ * Engagement + drop-off report. Null period = all time.
+ *
+ * Drop-off is counted once per visit, on the last page of that visit. The
+ * stored is_exit flag is NOT used: the browser sets it every time a tab is
+ * hidden (phone locked, app switched), which happens several times per visit.
+ * For the same reason consecutive rows for one page are merged into one view.
  */
-export async function getEngagementReport(days: number) {
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+export async function getEngagementReport(period: Period, audience: Audience = 'customers') {
+  const inPeriod = period
+    ? Prisma.sql`entered_at >= ${period.from} AND entered_at < ${period.to}`
+    : Prisma.sql`TRUE`;
+  const wanted = audience === 'customers' ? ['parent', 'visitor'] : [audience];
+  const idleSince = new Date(Date.now() - VISIT_IDLE_MS);
 
-  const pages = await prisma.$queryRaw<
-    Array<{
-      path: string;
-      views: bigint;
-      visitors: bigint;
-      avg_duration_ms: number | null;
-      median_duration_ms: number | null;
-      exits: bigint;
-    }>
-  >`
-    SELECT path,
-           COUNT(*)                                        AS views,
-           COUNT(DISTINCT session_id)                      AS visitors,
-           AVG(duration_ms)                                AS avg_duration_ms,
-           PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms) AS median_duration_ms,
-           COUNT(*) FILTER (WHERE is_exit)                 AS exits
-    FROM analytics_page_views
-    WHERE entered_at >= ${since}
-    GROUP BY path
-    ORDER BY views DESC
-    LIMIT 40
-  `;
-
-  const totals = await prisma.$queryRaw<
-    Array<{ views: bigint; sessions: bigint; users: bigint; avg_duration_ms: number | null }>
-  >`
-    SELECT COUNT(*) AS views,
-           COUNT(DISTINCT session_id) AS sessions,
-           COUNT(DISTINCT user_id) AS users,
-           AVG(duration_ms) AS avg_duration_ms
-    FROM analytics_page_views
-    WHERE entered_at >= ${since}
-  `;
-
-  // Sessions that only ever saw one page — the sharpest bounce signal.
-  const bounce = await prisma.$queryRaw<Array<{ single: bigint; total: bigint }>>`
-    SELECT COUNT(*) FILTER (WHERE page_count = 1) AS single,
-           COUNT(*)                               AS total
-    FROM (
-      SELECT session_id, COUNT(*) AS page_count
+  // Rows sent while a page closes carry no login, so the audience is decided
+  // for the whole visit rather than row by row.
+  const steps = Prisma.sql`
+    WITH visit AS (
+      SELECT session_id,
+             MAX(user_id) AS user_id,
+             MAX(entered_at + duration_ms * INTERVAL '1 millisecond') AS last_seen,
+             CASE
+               WHEN BOOL_OR(role IN ('admin', 'therapist', 'consultant')) THEN 'team'
+               WHEN BOOL_OR(role = 'parent') THEN 'parent'
+               WHEN BOOL_OR(path LIKE '/dashboard/admin%') THEN 'team'
+               WHEN BOOL_OR(path LIKE '/dashboard%') THEN 'parent'
+               ELSE 'visitor'
+             END AS audience
       FROM analytics_page_views
-      WHERE entered_at >= ${since}
+      WHERE ${inPeriod}
       GROUP BY session_id
-    ) s
-  `;
+    ),
+    marked AS (
+      SELECT p.id, p.session_id, p.path, p.duration_ms, p.entered_at, v.user_id, v.last_seen,
+             CASE WHEN LAG(p.path) OVER w IS DISTINCT FROM p.path THEN 1 ELSE 0 END AS is_new
+      FROM analytics_page_views p
+      JOIN visit v ON v.session_id = p.session_id
+      WHERE ${inPeriod} AND v.audience IN (${Prisma.join(wanted)})
+      WINDOW w AS (PARTITION BY p.session_id ORDER BY p.entered_at, p.id)
+    ),
+    numbered AS (
+      SELECT *, SUM(is_new) OVER (PARTITION BY session_id ORDER BY entered_at, id) AS step_no
+      FROM marked
+    ),
+    steps AS (
+      SELECT session_id, step_no, path,
+             MAX(user_id) AS user_id,
+             SUM(duration_ms) AS duration_ms,
+             MAX(last_seen) < ${idleSince} AS ended,
+             step_no = MAX(step_no) OVER (PARTITION BY session_id) AS is_last
+      FROM numbered
+      GROUP BY session_id, step_no, path
+    )`;
 
-  const num = (v: bigint | number | null) => Number(v ?? 0);
+  const [pages, totals] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        path: string;
+        views: bigint;
+        visits: bigint;
+        median_duration_ms: number | null;
+        drop_offs: bigint;
+        median_before_leaving_ms: number | null;
+      }>
+    >`
+      ${steps}
+      SELECT path,
+             COUNT(*) AS views,
+             COUNT(DISTINCT session_id) AS visits,
+             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms) AS median_duration_ms,
+             COUNT(*) FILTER (WHERE is_last AND ended) AS drop_offs,
+             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms)
+               FILTER (WHERE is_last AND ended) AS median_before_leaving_ms
+      FROM steps
+      GROUP BY path
+      ORDER BY drop_offs DESC, visits DESC, path
+      LIMIT 100
+    `,
+    prisma.$queryRaw<
+      Array<{
+        views: bigint;
+        visits: bigint;
+        users: bigint;
+        median_duration_ms: number | null;
+        single: bigint;
+        ended: bigint;
+      }>
+    >`
+      ${steps}
+      SELECT COUNT(*) AS views,
+             COUNT(DISTINCT session_id) AS visits,
+             COUNT(DISTINCT user_id) AS users,
+             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms) AS median_duration_ms,
+             COUNT(*) FILTER (WHERE is_last AND step_no = 1) AS single,
+             COUNT(*) FILTER (WHERE is_last AND ended) AS ended
+      FROM steps
+    `,
+  ]);
+
+  const num = (v: bigint | number | null | undefined) => Number(v ?? 0);
+  const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+  const t = totals[0];
 
   return {
-    range_days: days,
+    audience,
     totals: {
-      views: num(totals[0]?.views),
-      sessions: num(totals[0]?.sessions),
-      users: num(totals[0]?.users),
-      avg_duration_ms: Math.round(num(totals[0]?.avg_duration_ms)),
-      single_page_sessions: num(bounce[0]?.single),
-      bounce_rate_pct: num(bounce[0]?.total)
-        ? Math.round((num(bounce[0]?.single) / num(bounce[0]?.total)) * 100)
-        : 0,
+      views: num(t?.views),
+      visits: num(t?.visits),
+      users: num(t?.users),
+      median_duration_ms: Math.round(num(t?.median_duration_ms)),
+      single_page_visits: num(t?.single),
+      bounce_rate_pct: pct(num(t?.single), num(t?.visits)),
+      ended_visits: num(t?.ended),
     },
     pages: pages.map((p) => ({
       path: p.path,
       views: num(p.views),
-      visitors: num(p.visitors),
-      avg_duration_ms: Math.round(num(p.avg_duration_ms)),
+      visits: num(p.visits),
       median_duration_ms: Math.round(num(p.median_duration_ms)),
-      exits: num(p.exits),
-      exit_rate_pct: num(p.views) ? Math.round((num(p.exits) / num(p.views)) * 100) : 0,
+      drop_offs: num(p.drop_offs),
+      /** Of the visits that saw this page, how many ended on it. */
+      drop_off_rate_pct: pct(num(p.drop_offs), num(p.visits)),
+      /** Of all drop-offs in the report, how many happened here. */
+      share_pct: pct(num(p.drop_offs), num(t?.ended)),
+      median_before_leaving_ms: Math.round(num(p.median_before_leaving_ms)),
     })),
   };
 }
@@ -360,9 +421,11 @@ export const ERROR_STATUSES = ['open', 'closed', 'ignored'] as const;
 export type ErrorStatus = (typeof ERROR_STATUSES)[number];
 export type ErrorStatusFilter = ErrorStatus | 'all';
 
-/** Errors grouped by fingerprint over the last N days, with their triage status. */
-export async function getErrorReport(days: number, statusFilter: ErrorStatusFilter = 'all') {
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+/** Errors grouped by fingerprint, with their triage status. Null period = all time. */
+export async function getErrorReport(period: Period, statusFilter: ErrorStatusFilter = 'all') {
+  const inPeriod = period
+    ? Prisma.sql`created_at >= ${period.from} AND created_at < ${period.to}`
+    : Prisma.sql`TRUE`;
 
   const groups = await prisma.$queryRaw<
     Array<{
@@ -395,7 +458,7 @@ export async function getErrorReport(days: number, statusFilter: ErrorStatusFilt
              COUNT(DISTINCT user_id) AS affected_users,
              MAX(created_at) AS last_seen
       FROM analytics_errors
-      WHERE created_at >= ${since}
+      WHERE ${inPeriod}
       GROUP BY fingerprint
     ) g
     LEFT JOIN analytics_error_status s ON s.fingerprint = g.fingerprint
@@ -412,7 +475,7 @@ export async function getErrorReport(days: number, statusFilter: ErrorStatusFilt
     FROM (
       SELECT fingerprint, COUNT(*) AS n
       FROM analytics_errors
-      WHERE created_at >= ${since}
+      WHERE ${inPeriod}
       GROUP BY fingerprint
     ) g
     LEFT JOIN analytics_error_status s ON s.fingerprint = g.fingerprint
@@ -422,11 +485,11 @@ export async function getErrorReport(days: number, statusFilter: ErrorStatusFilt
   let total = 0;
   for (const r of countRows) {
     if ((ERROR_STATUSES as readonly string[]).includes(r.status)) counts[r.status as ErrorStatus] = Number(r.groups);
-    total += Number(r.occurrences);
+    // The headline follows the open/closed/ignored tab, like the list below it.
+    if (statusFilter === 'all' || r.status === statusFilter) total += Number(r.occurrences);
   }
 
   return {
-    range_days: days,
     total,
     counts,
     groups: groups.map((g) => ({

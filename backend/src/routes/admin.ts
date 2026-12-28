@@ -21,6 +21,8 @@ import { healWeekPlans } from './abaProgram.js';
 import {
   ERROR_STATUSES,
   ErrorStatusFilter,
+  AUDIENCES,
+  Audience,
   getEngagementReport,
   getErrorReport,
   setErrorStatus,
@@ -38,27 +40,23 @@ import { notifyParentOfApprovedContent } from '../services/reviewNotification.se
 import { countTrialTokens } from '../services/abaProgramProgress.service.js';
 import { sumExecutedProgramDurationSeconds } from '../services/parentLogFromAba.service.js';
 import { Role } from '../types/index.js';
+import {
+  activeUserWhere,
+  estimateAiCostUsd,
+  parseAnalyticsRange,
+  wibDayStart,
+  wibMonthStart,
+  wibYmd,
+} from '../lib/analyticsRange.js';
 
-/**
- * Optional `from`/`to` (YYYY-MM-DD) on the analytics endpoints.
- *
- * `to` is inclusive for the reader, so it is widened to the end of that day;
- * comparisons stay half-open. Returns null when no usable range was given, so
- * callers fall back to all-time.
- */
-function parseAnalyticsRange(query: unknown): { from: Date; to: Date; days: number } | null {
-  const q = (query || {}) as { from?: string; to?: string };
-  const ymdRe = /^\d{4}-\d{2}-\d{2}$/;
-  if (!q.from || !q.to || !ymdRe.test(q.from) || !ymdRe.test(q.to)) return null;
-
-  const from = new Date(`${q.from}T00:00:00.000Z`);
-  const to = new Date(`${q.to}T00:00:00.000Z`);
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return null;
-
-  to.setUTCDate(to.getUTCDate() + 1);
-  const days = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86400000));
-  return { from, to, days };
-}
+/** Plans keep status trial/active until the owner next opens the app, so check the date too. */
+const subNotEnded = (now: Date): Prisma.SubscriptionWhereInput => ({
+  AND: [{ OR: [{ end_date: null }, { end_date: { gte: now } }] }],
+});
+const subEnded = (now: Date): Prisma.SubscriptionWhereInput => ({
+  status: { in: ['trial', 'active'] },
+  end_date: { lt: now },
+});
 
 export async function adminRoutes(
   fastify: FastifyInstance,
@@ -605,13 +603,17 @@ export async function adminRoutes(
       const TAKE = 200;
 
       const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const thisWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-      const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const today = wibDayStart(now);
+      const thisWeek = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
+      const thisMonth = wibMonthStart(now);
+      const lastMonth = wibMonthStart(now, -1);
 
-      const ymd = (d?: Date | string | null) =>
-        d ? new Date(d).toISOString().slice(0, 10) : '';
+      const inRange = detailRange ? { gte: detailRange.from, lt: detailRange.to } : undefined;
+      const rangeTitle = detailRange
+        ? ` — ${wibYmd(detailRange.from)} to ${wibYmd(new Date(detailRange.to.getTime() - 1))}`
+        : '';
+
+      const ymd = (d?: Date | string | null) => (d ? wibYmd(new Date(d)) : '');
 
       const userCols = [
         { key: 'name', label: 'Name' },
@@ -722,9 +724,10 @@ export async function adminRoutes(
       const walletCols = [
         { key: 'user', label: 'User' },
         { key: 'email', label: 'Email' },
-        { key: 'usage', label: 'Tokens used' },
+        { key: 'usage', label: 'This period' },
         { key: 'limit', label: 'Monthly limit' },
-        { key: 'pct', label: '%' },
+        { key: 'pct', label: '% of limit' },
+        { key: 'total', label: 'Total ever used' },
       ];
       const listWallets = async (title: string) => {
         const wallets = await prisma.aITokenWallet.findMany({
@@ -732,14 +735,21 @@ export async function adminRoutes(
           take: TAKE,
           include: { user: { select: { name: true, email: true } } },
         });
+        const lifetime = await prisma.aITokenUsageLog.groupBy({
+          by: ['user_id'],
+          where: { user_id: { in: wallets.map((w) => w.user_id) } },
+          _sum: { tokens: true },
+        });
+        const totalByUser = new Map(lifetime.map((r) => [r.user_id, r._sum.tokens ?? 0]));
         return {
           title,
           columns: walletCols,
           rows: wallets.map((w) => ({
             user: w.user?.name ?? '—',
             email: w.user?.email ?? '—',
-            usage: w.current_token_usage,
-            limit: w.monthly_token_limit,
+            usage: w.current_token_usage.toLocaleString('en-US'),
+            limit: w.monthly_token_limit.toLocaleString('en-US'),
+            total: (totalByUser.get(w.user_id) ?? 0).toLocaleString('en-US'),
             pct:
               w.monthly_token_limit > 0
                 ? `${Math.round((w.current_token_usage / w.monthly_token_limit) * 100)}%`
@@ -904,6 +914,7 @@ export async function adminRoutes(
       ];
       const listTokenLogs = async (title: string) => {
         const rows = await prisma.aITokenUsageLog.findMany({
+          where: { created_at: inRange },
           orderBy: { created_at: 'desc' },
           take: TAKE,
           include: {
@@ -919,7 +930,42 @@ export async function adminRoutes(
             user: r.user?.name ?? '—',
             child: r.child?.name ?? '—',
             feature: r.feature,
-            tokens: r.tokens,
+            tokens: r.tokens.toLocaleString('en-US'),
+          })),
+        };
+      };
+
+      // Accumulated spend per user, from the ledger (never reset).
+      const listTokensByUser = async (title: string) => {
+        const groups = await prisma.aITokenUsageLog.groupBy({
+          by: ['user_id'],
+          where: { created_at: inRange },
+          _sum: { tokens: true },
+          _count: { _all: true },
+          _max: { created_at: true },
+          orderBy: { _sum: { tokens: 'desc' } },
+          take: TAKE,
+        });
+        const users = await prisma.user.findMany({
+          where: { id: { in: groups.map((g) => g.user_id) } },
+          select: { id: true, name: true, email: true },
+        });
+        const byId = new Map(users.map((u) => [u.id, u]));
+        return {
+          title,
+          columns: [
+            { key: 'user', label: 'User' },
+            { key: 'email', label: 'Email' },
+            { key: 'tokens', label: 'Tokens used' },
+            { key: 'uses', label: 'AI uses' },
+            { key: 'last', label: 'Last used' },
+          ],
+          rows: groups.map((g) => ({
+            user: byId.get(g.user_id)?.name ?? '—',
+            email: byId.get(g.user_id)?.email ?? '—',
+            tokens: (g._sum.tokens ?? 0).toLocaleString('en-US'),
+            uses: g._count._all,
+            last: ymd(g._max.created_at),
           })),
         };
       };
@@ -929,8 +975,12 @@ export async function adminRoutes(
 
       switch (metric) {
         case 'total_users':
-          data = await listUsers({}, 'All users');
+          data = await listUsers(
+            { created_at: inRange },
+            detailRange ? `New users${rangeTitle}` : 'All users'
+          );
           break;
+        // Growth compares calendar months, so these ignore the chosen range.
         case 'users_this_month':
           data = await listUsers({ created_at: { gte: thisMonth } }, 'Users registered this month');
           break;
@@ -940,59 +990,61 @@ export async function adminRoutes(
             'Users registered last month'
           );
           break;
+        case 'logs_this_month':
+          data = await listLogs({ created_at: { gte: thisMonth } }, 'Logs this month');
+          break;
         case 'daily_active_users':
           data = await listUsers(
-            { sessions: { some: { date: { gte: today } } } },
-            'Users with a session today'
+            activeUserWhere(inRange ?? { gte: today }),
+            detailRange ? `Active users${rangeTitle}` : 'Users active today'
           );
           break;
         case 'weekly_active_users':
           data = await listUsers(
-            {
-              OR: [
-                { sessions: { some: { date: { gte: thisWeek } } } },
-                { parentLogs: { some: { created_at: { gte: thisWeek } } } },
-              ],
-            },
-            'Users active in the last 7 days'
+            activeUserWhere(inRange ?? { gte: thisWeek }),
+            detailRange ? `Active users${rangeTitle}` : 'Users active in the last 7 days'
           );
           break;
         case 'monthly_active_users':
           data = await listUsers(
-            {
-              OR: [
-                { sessions: { some: { date: { gte: thisMonth } } } },
-                { parentLogs: { some: { created_at: { gte: thisMonth } } } },
-              ],
-            },
-            'Users active this month'
+            activeUserWhere(inRange ?? { gte: thisMonth }),
+            detailRange ? `Active users${rangeTitle}` : 'Users active this month'
           );
           break;
         case 'total_children':
-          data = await listChildren({}, 'All children');
+          data = await listChildren(
+            { created_at: inRange },
+            detailRange ? `New children${rangeTitle}` : 'All children'
+          );
+          break;
+        case 'active_children':
+          data = await listChildren({ is_active: true }, 'Active children');
           break;
         case 'recent_logs':
-          data = await listLogs({ created_at: { gte: thisWeek } }, 'Logs — last 7 days');
+          data = await listLogs(
+            { created_at: inRange ?? { gte: thisWeek } },
+            detailRange ? `Logs${rangeTitle}` : 'Logs — last 7 days'
+          );
           break;
         case 'total_logs':
-          data = await listLogs({}, 'Latest logs');
-          break;
-        case 'logs_this_month':
-          data = await listLogs({ created_at: { gte: thisMonth } }, 'Logs this month');
+          data = await listLogs({ created_at: inRange }, `Latest logs${rangeTitle}`);
           break;
         case 'recent_sessions':
-          data = await listSessions({ date: { gte: thisWeek } }, 'Sessions — last 7 days');
+          data = await listSessions(
+            { date: inRange ?? { gte: thisWeek } },
+            detailRange ? `Sessions${rangeTitle}` : 'Sessions — last 7 days'
+          );
           break;
         case 'total_sessions':
-          data = await listSessions({}, 'Latest sessions');
+          data = await listSessions({ date: inRange }, `Latest sessions${rangeTitle}`);
           break;
         case 'trial_subscriptions':
-          data = await listSubs({ status: 'trial' }, 'Trial subscriptions');
+          data = await listSubs({ status: 'trial', ...subNotEnded(now) }, 'Trials running now');
           break;
         case 'active_paid_subscriptions':
           data = await listSubs(
-            { status: 'active', plan_type: { in: ['pro', 'premium'] } },
-            'Active paid subscriptions'
+            { status: 'active', plan_type: { in: ['pro', 'premium'] }, ...subNotEnded(now) },
+            'Paid plans running now'
           );
           break;
         case 'subscription_breakdown': {
@@ -1001,14 +1053,22 @@ export async function adminRoutes(
           data = await listSubs(
             {
               ...(plan ? { plan_type: plan as any } : {}),
-              ...(status ? { status: status as any } : {}),
+              // Match the breakdown: a plan past its end date is listed as expired.
+              ...(status === 'expired'
+                ? { OR: [{ status: 'expired' }, { ...subEnded(now) }] }
+                : status
+                  ? { status: status as any, ...subNotEnded(now) }
+                  : {}),
             },
             `Subscriptions — ${plan || 'all plans'} (${status || 'all statuses'})`
           );
           break;
         }
         case 'tokens_used':
-          data = await listTokenLogs('Latest AI token usage');
+          data = await listTokenLogs(`Latest AI token usage${rangeTitle}`);
+          break;
+        case 'tokens_by_user':
+          data = await listTokensByUser(`AI tokens used per user${rangeTitle || ' — all time'}`);
           break;
         case 'token_wallets':
           data = await listWallets('AI token wallets');
@@ -1041,13 +1101,11 @@ export async function adminRoutes(
     '/analytics/engagement',
     { preHandler: [authenticate, requirePage('analytics')] },
     async (request) => {
-      // A from/to range wins over `days`, so the whole page moves together.
-      const range = parseAnalyticsRange(request.query);
-      const q = (request.query || {}) as { days?: string };
-      const days = range
-        ? Math.min(365, range.days)
-        : Math.min(90, Math.max(1, parseInt(String(q.days || '7'), 10) || 7));
-      const data = await getEngagementReport(days);
+      const q = (request.query || {}) as { audience?: string };
+      const audience = (AUDIENCES as readonly string[]).includes(String(q.audience))
+        ? (q.audience as Audience)
+        : 'customers';
+      const data = await getEngagementReport(parseAnalyticsRange(request.query), audience);
       return { success: true, data };
     }
   );
@@ -1057,15 +1115,11 @@ export async function adminRoutes(
     '/analytics/errors',
     { preHandler: [authenticate, requirePage('analytics')] },
     async (request) => {
-      const range = parseAnalyticsRange(request.query);
-      const q = (request.query || {}) as { days?: string; status?: string };
-      const days = range
-        ? Math.min(365, range.days)
-        : Math.min(90, Math.max(1, parseInt(String(q.days || '7'), 10) || 7));
+      const q = (request.query || {}) as { status?: string };
       const status: ErrorStatusFilter = (ERROR_STATUSES as readonly string[]).includes(String(q.status))
         ? (q.status as ErrorStatusFilter)
         : 'all';
-      const data = await getErrorReport(days, status);
+      const data = await getErrorReport(parseAnalyticsRange(request.query), status);
       return { success: true, data };
     }
   );
@@ -1108,8 +1162,9 @@ export async function adminRoutes(
     async (request) => {
       const range = parseAnalyticsRange(request.query);
       const q = (request.query || {}) as { days?: string; status?: string };
-      const days = Math.min(365, Math.max(1, parseInt(String(q.days || '30'), 10) || 30));
-      const since = range ? range.from : new Date(Date.now() - days * 86400000);
+      // No range and no `days` means all time, like the rest of the page.
+      const days = parseInt(String(q.days || ''), 10);
+      const since = range ? range.from : days > 0 ? new Date(Date.now() - days * 86400000) : new Date(0);
       const status = (BUG_STATUSES as readonly string[]).includes(String(q.status)) ? (q.status as BugStatus) : undefined;
       const data = await listBugReports({ since, until: range?.to, status });
       return { success: true, data };
@@ -1189,11 +1244,10 @@ export async function adminRoutes(
     { preHandler: [authenticate, requirePage('analytics')] },
     async (request, _reply) => {
       const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const thisWeek = new Date(today);
-      thisWeek.setDate(thisWeek.getDate() - 7);
-      const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const today = wibDayStart(now);
+      const thisWeek = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
+      const thisMonth = wibMonthStart(now);
+      const lastMonth = wibMonthStart(now, -1);
 
       // An optional date range narrows everything that counts events in a
       // period. Point-in-time figures (subscription mix, wallet balances) are
@@ -1219,27 +1273,11 @@ export async function adminRoutes(
       // Active users. With a range, all three report activity inside it —
       // "daily/weekly/monthly" stop meaning anything once the reader picks
       // their own window, so the frontend relabels them to match.
-      const activeUserWhere = (since: Date) => ({
-        OR: [
-          { sessions: { some: { date: inRange ?? { gte: since } } } },
-          { parentLogs: { some: { created_at: inRange ?? { gte: since } } } },
-        ],
-      });
-
-      const dailyActiveUsers = await prisma.user.count({
-        where: inRange
-          ? activeUserWhere(today)
-          : { sessions: { some: { date: { gte: today } } } },
-      });
-
-      // Same activity definition as MAU, over the last 7 days.
-      const weeklyActiveUsers = await prisma.user.count({
-        where: activeUserWhere(thisWeek),
-      });
-
-      const monthlyActiveUsers = await prisma.user.count({
-        where: activeUserWhere(thisMonth),
-      });
+      const [dailyActiveUsers, weeklyActiveUsers, monthlyActiveUsers] = await Promise.all(
+        [today, thisWeek, thisMonth].map((gte) =>
+          prisma.user.count({ where: activeUserWhere(inRange ?? { gte }) })
+        )
+      );
 
       // Log submissions per day (last 30 days)
       const logSubmissions = await prisma.parentLog.groupBy({
@@ -1254,29 +1292,26 @@ export async function adminRoutes(
         },
       });
 
-      // Subscription breakdown
-      const subscriptionBreakdown = await prisma.subscription.groupBy({
-        by: ['plan_type', 'status'],
-        _count: {
-          id: true,
-        },
+      // Subscription mix today. Ended plans count as expired even when their
+      // stored status has not caught up yet.
+      const subscriptions = await prisma.subscription.findMany({
+        select: { plan_type: true, status: true, end_date: true },
       });
-
-      // Subscription funnel
-      const trialSubscriptions = await prisma.subscription.count({
-        where: {
-          status: 'trial',
-        },
-      });
-
-      const activePaidSubscriptions = await prisma.subscription.count({
-        where: {
-          status: 'active',
-          plan_type: {
-            in: ['pro', 'premium'],
-          },
-        },
-      });
+      const breakdown = new Map<string, { plan_type: string; status: string; count: number }>();
+      let trialSubscriptions = 0;
+      let activePaidSubscriptions = 0;
+      for (const sub of subscriptions) {
+        const running = sub.status === 'trial' || sub.status === 'active';
+        const status = running && sub.end_date && sub.end_date < now ? 'expired' : sub.status;
+        const key = `${sub.plan_type}|${status}`;
+        const row = breakdown.get(key) ?? { plan_type: sub.plan_type, status, count: 0 };
+        row.count += 1;
+        breakdown.set(key, row);
+        if (status === 'trial') trialSubscriptions += 1;
+        if (status === 'active' && sub.plan_type !== 'free' && sub.plan_type !== 'therapist') {
+          activePaidSubscriptions += 1;
+        }
+      }
 
       // AI token usage
       const aiTokenStats = await prisma.aITokenWallet.aggregate({
@@ -1284,35 +1319,30 @@ export async function adminRoutes(
           current_token_usage: true,
           monthly_token_limit: true,
         },
-        _avg: {
-          current_token_usage: true,
-        },
       });
 
-      // Wallet balances are a point in time, but the usage ledger is dated, so
-      // a range reports what was actually spent inside it.
-      const rangeTokens = inRange
-        ? await prisma.aITokenUsageLog.aggregate({
-            where: { created_at: inRange },
-            _sum: { tokens: true },
-          })
-        : null;
-      const rangeTokenUsers = inRange
-        ? await prisma.aITokenUsageLog.findMany({
-            where: { created_at: inRange },
-            distinct: ['user_id'],
-            select: { user_id: true },
-          })
-        : null;
-
-      const totalTokensUsed = inRange
-        ? rangeTokens?._sum.tokens || 0
-        : aiTokenStats._sum.current_token_usage || 0;
-      const avgTokensPerUser = inRange
-        ? (rangeTokenUsers?.length || 0) > 0
-          ? (rangeTokens?._sum.tokens || 0) / (rangeTokenUsers?.length || 1)
-          : 0
-        : aiTokenStats._avg.current_token_usage || 0;
+      // What was actually spent comes from the usage ledger. Wallet balances go
+      // back to 0 on every monthly renewal or admin reset; the ledger never does.
+      const [tokensByFeature, tokensByUser, lifetimeTokens] = await Promise.all([
+        prisma.aITokenUsageLog.groupBy({
+          by: ['feature'],
+          where: { created_at: inRange },
+          _sum: { tokens: true },
+        }),
+        prisma.aITokenUsageLog.groupBy({
+          by: ['user_id'],
+          where: { created_at: inRange },
+          _sum: { tokens: true },
+          orderBy: { _sum: { tokens: 'desc' } },
+        }),
+        prisma.aITokenUsageLog.aggregate({ _sum: { tokens: true } }),
+      ]);
+      const featureTokens = tokensByFeature.map((r) => ({
+        feature: r.feature,
+        tokens: r._sum.tokens ?? 0,
+      }));
+      const totalTokensUsed = featureTokens.reduce((sum, r) => sum + r.tokens, 0);
+      const avgTokensPerUser = tokensByUser.length ? totalTokensUsed / tokensByUser.length : 0;
       const totalTokenLimit = aiTokenStats._sum.monthly_token_limit || 0;
 
       // Users near quota (AI tokens) - using raw query for percentage calculation
@@ -1338,30 +1368,23 @@ export async function adminRoutes(
           (wallet) =>
             wallet.current_token_usage >= wallet.monthly_token_limit * 0.8
         )
-        .slice(0, 10)
-        .sort((a, b) => b.current_token_usage - a.current_token_usage);
+        .sort(
+          (a, b) =>
+            b.current_token_usage / b.monthly_token_limit -
+            a.current_token_usage / a.monthly_token_limit
+        )
+        .slice(0, 10);
 
-      // Top AI users
-      const topAIUsers = await prisma.aITokenWallet.findMany({
-        where: {
-          current_token_usage: {
-            gt: 0,
-          },
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
-        orderBy: {
-          current_token_usage: 'desc',
-        },
-        take: 10,
-      });
+      // Top AI users by accumulated spend
+      const topIds = tokensByUser.slice(0, 10).map((r) => r.user_id);
+      const topUsersById = new Map(
+        (
+          await prisma.user.findMany({
+            where: { id: { in: topIds } },
+            select: { id: true, name: true, email: true, aiTokenWallet: true },
+          })
+        ).map((u) => [u.id, u])
+      );
 
       // Recent activity — the chosen range, or the last 7 days by default.
       const recentLogs = await prisma.parentLog.count({
@@ -1407,8 +1430,7 @@ export async function adminRoutes(
         },
       });
 
-      // Estimated AI cost (rough estimate: $0.002 per 1K tokens)
-      const estimatedAICost = (totalTokensUsed / 1000) * 0.002;
+      const estimatedAICost = estimateAiCostUsd(featureTokens);
 
       // Weekly home program (ABA) adoption among active children. With a
       // range, "have run" means ran inside it.
@@ -1430,8 +1452,8 @@ export async function adminRoutes(
         data: {
           range: range
             ? {
-                from: range.from.toISOString().slice(0, 10),
-                to: new Date(range.to.getTime() - 86400000).toISOString().slice(0, 10),
+                from: wibYmd(range.from),
+                to: wibYmd(new Date(range.to.getTime() - 1)),
                 days: range.days,
               }
             : null,
@@ -1454,27 +1476,26 @@ export async function adminRoutes(
             recent_logs: recentLogs,
             recent_sessions: recentSessions,
             log_submissions: logSubmissions.map((item) => ({
-              date: item.created_at.toISOString().split('T')[0],
+              date: wibYmd(item.created_at),
               count: item._count.id,
             })),
           },
           subscriptions: {
-            breakdown: subscriptionBreakdown.map((item) => ({
-              plan_type: item.plan_type,
-              status: item.status,
-              count: item._count.id,
-            })),
+            breakdown: [...breakdown.values()].sort((a, b) => b.count - a.count),
             funnel: {
               trial: trialSubscriptions,
               active_paid: activePaidSubscriptions,
               conversion_rate:
-                trialSubscriptions > 0
-                  ? (activePaidSubscriptions / trialSubscriptions) * 100
+                subscriptions.length > 0
+                  ? (activePaidSubscriptions / subscriptions.length) * 100
                   : 0,
             },
           },
           ai_usage: {
             total_tokens_used: totalTokensUsed,
+            lifetime_tokens_used: lifetimeTokens._sum.tokens || 0,
+            current_period_usage: aiTokenStats._sum.current_token_usage || 0,
+            ai_users: tokensByUser.length,
             total_token_limit: totalTokenLimit,
             avg_tokens_per_user: Math.round(avgTokensPerUser),
             estimated_cost_usd: estimatedAICost.toFixed(2),
@@ -1487,11 +1508,15 @@ export async function adminRoutes(
                   100
               ),
             })),
-            top_users: topAIUsers.map((wallet) => ({
-              user: wallet.user,
-              tokens_used: wallet.current_token_usage,
-              monthly_limit: wallet.monthly_token_limit,
-            })),
+            top_users: tokensByUser.slice(0, 10).map((r) => {
+              const u = topUsersById.get(r.user_id);
+              return {
+                user: { id: r.user_id, name: u?.name ?? '—', email: u?.email ?? '—' },
+                tokens_used: r._sum.tokens ?? 0,
+                current_usage: u?.aiTokenWallet?.current_token_usage ?? 0,
+                monthly_limit: u?.aiTokenWallet?.monthly_token_limit ?? 0,
+              };
+            }),
           },
           growth: {
             users: {
