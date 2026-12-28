@@ -1,34 +1,14 @@
 'use client';
 
 import { AdminBugReports } from '@/components/admin/AdminBugReports';
-import { useEffect, useState } from 'react';
+import { DropOffReport, type Audience, type EngagementReport } from '@/components/admin/DropOffReport';
+import { useEffect, useRef, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { apiClient, AdminAnalytics, AnalyticsDetail, ApiResponse } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { canAccessPage } from '@/lib/pageAccess';
 
 type DetailRequest = { metric: string; params?: Record<string, string> };
-
-type EngagementReport = {
-  range_days: number;
-  totals: {
-    views: number;
-    sessions: number;
-    users: number;
-    avg_duration_ms: number;
-    single_page_sessions: number;
-    bounce_rate_pct: number;
-  };
-  pages: Array<{
-    path: string;
-    views: number;
-    visitors: number;
-    avg_duration_ms: number;
-    median_duration_ms: number;
-    exits: number;
-    exit_rate_pct: number;
-  }>;
-};
 
 type ErrorStatus = 'open' | 'closed' | 'ignored';
 type ErrorFilter = ErrorStatus | 'all';
@@ -46,7 +26,6 @@ const ERROR_STATUS_STYLE: Record<ErrorStatus, string> = {
 };
 
 type ErrorReport = {
-  range_days: number;
   total: number;
   counts?: Record<ErrorStatus, number>;
   groups: Array<{
@@ -64,15 +43,6 @@ type ErrorReport = {
     closed_at?: string | null;
   }>;
 };
-
-/** "1m 20s" / "45s" — durations are far easier to scan than raw ms. */
-function formatDuration(ms: number): string {
-  const total = Math.round((ms || 0) / 1000);
-  if (total < 60) return `${total}s`;
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return s ? `${m}m ${s}s` : `${m}m`;
-}
 
 /** A clickable analytics number that opens the drill-down modal. */
 function Metric({
@@ -100,6 +70,7 @@ export default function AdminAnalyticsPage() {
   const { user } = useAuthStore();
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const [detail, setDetail] = useState<AnalyticsDetail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -112,7 +83,7 @@ export default function AdminAnalyticsPage() {
    * Presets cover the common questions; "Custom" exposes the two dates. An
    * empty range means all time, which is what the page showed before.
    */
-  const [preset, setPreset] = useState<'all' | '7' | '30' | '90' | 'custom'>('all');
+  const [preset, setPreset] = useState<'all' | '1' | '7' | '30' | '90' | 'custom'>('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -129,21 +100,24 @@ export default function AdminAnalyticsPage() {
     if (next === 'custom') return;
     const days = Number(next);
     const end = new Date();
-    const start = new Date();
-    start.setDate(start.getDate() - (days - 1));
-    const ymd = (d: Date) => d.toISOString().slice(0, 10);
+    const start = new Date(end.getTime() - (days - 1) * 86400000);
+    // Days are Jakarta days, matching how the server counts them.
+    const ymd = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     setFromDate(ymd(start));
     setToDate(ymd(end));
   };
 
   // Product analytics: page engagement, drop-off, and captured errors.
-  const [rangeDays, setRangeDays] = useState(7);
+  const [audience, setAudience] = useState<Audience>('customers');
   const [engagement, setEngagement] = useState<EngagementReport | null>(null);
   const [errorReport, setErrorReport] = useState<ErrorReport | null>(null);
   const [errorFilter, setErrorFilter] = useState<ErrorFilter>('open');
   const [errorReload, setErrorReload] = useState(0);
   const [savingFingerprint, setSavingFingerprint] = useState<string | null>(null);
-  const [usageLoading, setUsageLoading] = useState(true);
+  const [engagementLoading, setEngagementLoading] = useState(true);
+  const [engagementFailed, setEngagementFailed] = useState(false);
+  const [errorsLoading, setErrorsLoading] = useState(true);
+  const [errorsFailed, setErrorsFailed] = useState(false);
 
   const updateErrorStatus = async (fingerprint: string, status: ErrorStatus) => {
     const note =
@@ -168,32 +142,53 @@ export default function AdminAnalyticsPage() {
     }
   };
 
+  const allowed = Boolean(user && canAccessPage(user, 'analytics'));
+
   useEffect(() => {
+    if (!allowed) return;
     let cancelled = false;
     void (async () => {
-      setUsageLoading(true);
+      setEngagementLoading(true);
       try {
-        const [eng, errs] = await Promise.all([
-          apiClient.get<ApiResponse<EngagementReport>>(
-            `/admin/analytics/engagement?days=${rangeDays}${rangeQuery ? `&${rangeQuery}` : ''}`,
-          ),
-          apiClient.get<ApiResponse<ErrorReport>>(
-            `/admin/analytics/errors?days=${rangeDays}&status=${errorFilter}${rangeQuery ? `&${rangeQuery}` : ''}`,
-          ),
-        ]);
+        const res = await apiClient.get<ApiResponse<EngagementReport>>(
+          `/admin/analytics/engagement?audience=${audience}${rangeQuery ? `&${rangeQuery}` : ''}`,
+        );
         if (cancelled) return;
-        if (eng.data.success) setEngagement(eng.data.data || null);
-        if (errs.data.success) setErrorReport(errs.data.data || null);
+        setEngagement(res.data.data || null);
+        setEngagementFailed(!res.data.success);
       } catch {
-        // Section shows its empty state.
+        if (!cancelled) setEngagementFailed(true);
       } finally {
-        if (!cancelled) setUsageLoading(false);
+        if (!cancelled) setEngagementLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [rangeDays, rangeQuery, errorFilter, errorReload]);
+  }, [allowed, audience, rangeQuery]);
+
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    void (async () => {
+      setErrorsLoading(true);
+      try {
+        const res = await apiClient.get<ApiResponse<ErrorReport>>(
+          `/admin/analytics/errors?status=${errorFilter}${rangeQuery ? `&${rangeQuery}` : ''}`,
+        );
+        if (cancelled) return;
+        setErrorReport(res.data.data || null);
+        setErrorsFailed(!res.data.success);
+      } catch {
+        if (!cancelled) setErrorsFailed(true);
+      } finally {
+        if (!cancelled) setErrorsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed, rangeQuery, errorFilter, errorReload]);
 
   useEffect(() => {
     if (user && canAccessPage(user, 'analytics')) {
@@ -202,19 +197,26 @@ export default function AdminAnalyticsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, rangeQuery]);
 
+  // Switching ranges quickly: only the latest request may update the page.
+  const latestRequest = useRef(0);
+
   const fetchAnalytics = async () => {
+    const requestId = ++latestRequest.current;
     try {
       setLoading(true);
+      setLoadFailed(false);
       const response = await apiClient.get<ApiResponse<AdminAnalytics>>(
         `/admin/analytics${rangeQuery ? `?${rangeQuery}` : ''}`,
       );
+      if (requestId !== latestRequest.current) return;
       if (response.data.success && response.data.data) {
         setAnalytics(response.data.data);
       }
     } catch (error) {
       console.error('Failed to fetch analytics:', error);
+      if (requestId === latestRequest.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   };
 
@@ -248,7 +250,7 @@ export default function AdminAnalyticsPage() {
     return null;
   }
 
-  if (loading) {
+  if (loading && !analytics) {
     return (
       <DashboardLayout>
         <div className="px-4 py-6 sm:px-0">
@@ -296,6 +298,7 @@ export default function AdminAnalyticsPage() {
                 className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
               >
                 <option value="all">All time</option>
+                <option value="1">Today</option>
                 <option value="7">Last 7 days</option>
                 <option value="30">Last 30 days</option>
                 <option value="90">Last 90 days</option>
@@ -345,9 +348,13 @@ export default function AdminAnalyticsPage() {
             )}
 
             <p className="ml-auto max-w-sm text-xs text-gray-600">
-              {analytics.range
-                ? `Counting ${analytics.range.from} to ${analytics.range.to} (${analytics.range.days} days). Subscription mix and token wallets show their balance today.`
-                : 'Showing all time. Pick a range to narrow every count below.'}
+              {loading
+                ? 'Updating…'
+                : loadFailed
+                ? 'Could not update the numbers. Pick the range again to retry.'
+                : analytics.range
+                ? `Counting ${analytics.range.from} to ${analytics.range.to} (${analytics.range.days} ${analytics.range.days === 1 ? 'day' : 'days'}, Jakarta time). Growth, subscriptions and token limits always show today's position.`
+                : 'Showing all time. This filter applies to the whole page.'}
             </p>
           </div>
         </div>
@@ -459,7 +466,7 @@ export default function AdminAnalyticsPage() {
                 <div className="rounded-lg border border-gray-200 p-4">
                   <Metric
                     value={abaAdoption.active_children}
-                    onClick={() => openDetail({ metric: 'total_children' })}
+                    onClick={() => openDetail({ metric: 'active_children' })}
                     className="text-2xl font-bold text-gray-900"
                   />
                   <div className="text-sm font-medium text-gray-500">Active children</div>
@@ -564,21 +571,21 @@ export default function AdminAnalyticsPage() {
                 <div className="text-sm text-gray-600 mb-2">Subscription Funnel</div>
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <span>Trial Users</span>
+                    <span>Trials running now</span>
                     <Metric
                       value={analytics.subscriptions.funnel.trial}
                       onClick={() => openDetail({ metric: 'trial_subscriptions' })}
                     />
                   </div>
                   <div className="flex justify-between">
-                    <span>Active Paid</span>
+                    <span>Paid plans running now</span>
                     <Metric
                       value={analytics.subscriptions.funnel.active_paid}
                       onClick={() => openDetail({ metric: 'active_paid_subscriptions' })}
                     />
                   </div>
                   <div className="flex justify-between">
-                    <span>Conversion Rate</span>
+                    <span>Paying now, of all accounts with a plan</span>
                     <Metric
                       value={`${analytics.subscriptions.funnel.conversion_rate.toFixed(1)}%`}
                       onClick={() => openDetail({ metric: 'active_paid_subscriptions' })}
@@ -615,42 +622,65 @@ export default function AdminAnalyticsPage() {
         <div className="bg-white overflow-hidden shadow rounded-lg mb-8">
           <div className="p-5">
             <h3 className="text-lg font-medium text-gray-900 mb-4">AI Token Usage</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 mb-4">
               <div className="space-y-2">
+                {/*
+                  Accumulated spend comes from the usage ledger, which no reset
+                  or monthly renewal touches. Wallet balances do go back to 0,
+                  so they are labelled as the current period.
+                */}
+                {ranged && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Tokens used in this range</span>
+                    <Metric
+                      value={analytics.ai_usage.total_tokens_used.toLocaleString()}
+                      onClick={() => openDetail({ metric: 'tokens_used' })}
+                    />
+                  </div>
+                )}
                 <div className="flex justify-between">
-                  {/*
-                    Different measures: with a range this is spend from the
-                    dated usage ledger; without one it is the current billing
-                    period's balance across wallets, which is what the
-                    near-quota panel below is about.
-                  */}
+                  <span className="text-gray-600">Total tokens used, all time (never resets)</span>
+                  {ranged ? (
+                    <span className="font-semibold">
+                      {analytics.ai_usage.lifetime_tokens_used.toLocaleString()}
+                    </span>
+                  ) : (
+                    <Metric
+                      value={analytics.ai_usage.lifetime_tokens_used.toLocaleString()}
+                      onClick={() => openDetail({ metric: 'tokens_used' })}
+                    />
+                  )}
+                </div>
+                <div className="flex justify-between">
                   <span className="text-gray-600">
-                    {label('Tokens used (current period)', 'Tokens spent in range')}
+                    Average per AI user ({analytics.ai_usage.ai_users})
                   </span>
                   <Metric
-                    value={analytics.ai_usage.total_tokens_used.toLocaleString()}
-                    onClick={() => openDetail({ metric: 'tokens_used' })}
+                    value={analytics.ai_usage.avg_tokens_per_user.toLocaleString()}
+                    onClick={() => openDetail({ metric: 'tokens_by_user' })}
                   />
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600">Total Token Limit</span>
+                  <span className="text-gray-600">{label('Estimated AI cost, all time', 'Estimated AI cost in range')}</span>
+                  <Metric
+                    value={`$${analytics.ai_usage.estimated_cost_usd}`}
+                    onClick={() => openDetail({ metric: 'tokens_by_user' })}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Counted against limits now (resets)</span>
+                  <Metric
+                    value={analytics.ai_usage.current_period_usage.toLocaleString()}
+                    onClick={() => openDetail({ metric: 'token_wallets' })}
+                  />
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Total monthly limit</span>
                   <Metric
                     value={analytics.ai_usage.total_token_limit.toLocaleString()}
                     onClick={() => openDetail({ metric: 'token_wallets' })}
-                  />
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Avg Tokens/User</span>
-                  <Metric
-                    value={analytics.ai_usage.avg_tokens_per_user.toLocaleString()}
-                    onClick={() => openDetail({ metric: 'token_wallets' })}
-                  />
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Estimated Cost (USD)</span>
-                  <Metric
-                    value={`$${analytics.ai_usage.estimated_cost_usd}`}
-                    onClick={() => openDetail({ metric: 'tokens_used' })}
                   />
                 </div>
               </div>
@@ -690,13 +720,16 @@ export default function AdminAnalyticsPage() {
 
             {analytics.ai_usage.top_users.length > 0 && (
               <div className="mt-4">
-                <h4 className="text-sm font-medium text-gray-900 mb-2">Top AI Users</h4>
+                <h4 className="text-sm font-medium text-gray-900 mb-2">
+                  Top AI users {label('(all time)', '(in range)')}
+                </h4>
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
                         <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">User</th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tokens Used</th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tokens used</th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Counted against limit now</th>
                         <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Monthly Limit</th>
                       </tr>
                     </thead>
@@ -705,6 +738,7 @@ export default function AdminAnalyticsPage() {
                         <tr key={idx}>
                           <td className="px-3 py-2 text-sm">{item.user.name} ({item.user.email})</td>
                           <td className="px-3 py-2 text-sm">{item.tokens_used.toLocaleString()}</td>
+                          <td className="px-3 py-2 text-sm">{item.current_usage.toLocaleString()}</td>
                           <td className="px-3 py-2 text-sm">{item.monthly_limit.toLocaleString()}</td>
                         </tr>
                       ))}
@@ -719,124 +753,27 @@ export default function AdminAnalyticsPage() {
 
       {/* ---------- Product analytics: engagement, drop-off, errors ---------- */}
       <div className="px-4 sm:px-0 space-y-6 pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">User Behaviour & Errors</h2>
-            <p className="text-sm text-gray-600">
-              Which screens users visit, how long they stay, where they drop off, and what broke.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-700">Range:</label>
-            <select
-              value={rangeDays}
-              onChange={(e) => setRangeDays(Number(e.target.value))}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value={1}>Last 24 hours</option>
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
-            </select>
-          </div>
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">User Behaviour & Errors</h2>
+          <p className="text-sm text-gray-600">
+            Where people stop using Gradion, and what broke. Uses the date range at the top.
+          </p>
         </div>
 
-        {/* Headline engagement numbers */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-          {[
-            { label: 'Page views', value: engagement?.totals.views ?? 0 },
-            { label: 'Visits (sessions)', value: engagement?.totals.sessions ?? 0 },
-            { label: 'Signed-in users', value: engagement?.totals.users ?? 0 },
-            {
-              label: 'Avg time on page',
-              value: formatDuration(engagement?.totals.avg_duration_ms ?? 0),
-            },
-            {
-              label: 'Bounce rate',
-              value: `${engagement?.totals.bounce_rate_pct ?? 0}%`,
-              hint: `${engagement?.totals.single_page_sessions ?? 0} one-page visits`,
-            },
-          ].map((card) => (
-            <div key={card.label} className="rounded-lg bg-white p-4 shadow">
-              <div className="text-xs font-medium uppercase text-gray-500">{card.label}</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900">{card.value}</div>
-              {card.hint && <div className="mt-0.5 text-xs text-gray-500">{card.hint}</div>}
-            </div>
-          ))}
-        </div>
-
-        {/* Per-page engagement + drop-off */}
-        <div className="rounded-lg bg-white shadow">
-          <div className="border-b border-gray-200 px-5 py-4">
-            <h3 className="text-lg font-semibold text-gray-900">Pages & drop-off</h3>
-            <p className="text-sm text-gray-600">
-              “Exit rate” is how often a visit ended on that page — the highest rates show where
-              people are leaving Gradion.
-            </p>
-          </div>
-          {usageLoading ? (
-            <div className="px-5 py-10 text-center text-sm text-gray-500">Loading…</div>
-          ) : !engagement || engagement.pages.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-gray-500">
-              No page views recorded yet for this range.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    {['Page', 'Views', 'Visitors', 'Avg time', 'Median', 'Exits', 'Exit rate'].map(
-                      (h) => (
-                        <th
-                          key={h}
-                          className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500"
-                        >
-                          {h}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 bg-white">
-                  {engagement.pages.map((p) => (
-                    <tr key={p.path}>
-                      <td className="px-4 py-2 font-mono text-sm text-gray-900">{p.path}</td>
-                      <td className="px-4 py-2 text-sm text-gray-800">{p.views}</td>
-                      <td className="px-4 py-2 text-sm text-gray-800">{p.visitors}</td>
-                      <td className="px-4 py-2 text-sm text-gray-800">
-                        {formatDuration(p.avg_duration_ms)}
-                      </td>
-                      <td className="px-4 py-2 text-sm text-gray-600">
-                        {formatDuration(p.median_duration_ms)}
-                      </td>
-                      <td className="px-4 py-2 text-sm text-gray-800">{p.exits}</td>
-                      <td className="px-4 py-2 text-sm">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            p.exit_rate_pct >= 60
-                              ? 'bg-red-100 text-red-800'
-                              : p.exit_rate_pct >= 35
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-green-100 text-green-800'
-                          }`}
-                        >
-                          {p.exit_rate_pct}%
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <DropOffReport
+          report={engagement}
+          loading={engagementLoading}
+          failed={engagementFailed}
+          audience={audience}
+          onAudienceChange={setAudience}
+        />
 
         {/* Captured errors */}
         <div className="rounded-lg bg-white shadow">
           <div className="border-b border-gray-200 px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-lg font-semibold text-gray-900">
-                Errors ({errorReport?.total ?? 0})
+                Errors: {errorReport?.total ?? 0} {errorReport?.total === 1 ? 'occurrence' : 'occurrences'}
               </h3>
               <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter errors by status">
                 {(['open', 'closed', 'ignored', 'all'] as ErrorFilter[]).map((f) => {
@@ -874,7 +811,11 @@ export default function AdminAnalyticsPage() {
               bug and stays ignored.
             </p>
           </div>
-          {usageLoading ? (
+          {errorsFailed ? (
+            <div className="px-5 py-10 text-center text-sm text-red-700">
+              Could not load errors. Change a filter or reload the page to try again.
+            </div>
+          ) : errorsLoading && !errorReport ? (
             <div className="px-5 py-10 text-center text-sm text-gray-500">Loading…</div>
           ) : !errorReport || errorReport.groups.length === 0 ? (
             <div className="px-5 py-10 text-center text-sm text-green-700">
@@ -964,7 +905,7 @@ export default function AdminAnalyticsPage() {
 
       {/* Bug reports submitted by users */}
       <div className="mt-6">
-        <AdminBugReports rangeDays={rangeDays} rangeQuery={rangeQuery} />
+        <AdminBugReports rangeQuery={rangeQuery} />
       </div>
 
       {/* Detail drill-down modal */}

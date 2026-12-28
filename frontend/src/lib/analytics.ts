@@ -41,6 +41,15 @@ export function getSessionId(): string {
   }
 }
 
+/** Keep a visit alive: time spent on a page is activity, however long it was. */
+function touchSession(id: string) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ id, last: Date.now() } as StoredSession));
+  } catch {
+    // Storage unavailable: views still send with the id they started with.
+  }
+}
+
 export function deviceLabel(): string {
   if (typeof navigator === 'undefined') return 'unknown';
   const ua = navigator.userAgent;
@@ -77,6 +86,8 @@ type PendingView = {
 };
 
 let currentPath: string | null = null;
+/** Visit the current page belongs to, fixed on entry so a long stay isn't split off. */
+let currentSessionId = '';
 let currentEnteredAt = 0;
 let previousPath: string | null = null;
 /** Time already accumulated on this page before the tab was hidden. */
@@ -112,8 +123,9 @@ function sendViews(views: PendingView[], useBeacon: boolean) {
 
 function flushCurrent(isExit: boolean, useBeacon = false) {
   if (!currentPath) return;
+  touchSession(currentSessionId);
   const view: PendingView = {
-    session_id: getSessionId(),
+    session_id: currentSessionId,
     path: currentPath,
     referrer_path: previousPath,
     entered_at: new Date(currentEnteredAt).toISOString(),
@@ -136,6 +148,7 @@ export function trackPageView(path: string) {
   }
 
   currentPath = path;
+  currentSessionId = getSessionId();
   currentEnteredAt = Date.now();
   accumulatedMs = 0;
   visibleSince = document.visibilityState === 'visible' ? Date.now() : 0;
@@ -157,6 +170,7 @@ export function trackPageView(path: string) {
       } else {
         if (!currentPath) {
           currentPath = window.location.pathname;
+          currentSessionId = getSessionId();
           currentEnteredAt = Date.now();
           accumulatedMs = 0;
         }

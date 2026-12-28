@@ -71,7 +71,7 @@ function fmt(iso: string) {
 }
 
 /** Admin › Analytics: problems reported by parents from the floating bug button. */
-export function AdminBugReports({ rangeDays, rangeQuery }: { rangeDays: number; rangeQuery: string }) {
+export function AdminBugReports({ rangeQuery }: { rangeQuery: string }) {
   const [filter, setFilter] = useState<Filter>('open');
   const [data, setData] = useState<ListData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,10 +81,8 @@ export function AdminBugReports({ rangeDays, rangeQuery }: { rangeDays: number; 
     setLoading(true);
     try {
       // "Open" ignores the date range so nothing unresolved slips out of view.
-      const qs =
-        filter === 'open'
-          ? 'days=365'
-          : `days=${rangeDays}${rangeQuery ? `&${rangeQuery}` : ''}${filter !== 'all' ? `&status=${filter}` : ''}`;
+      const qs = new URLSearchParams(filter === 'open' ? '' : rangeQuery);
+      if (filter === 'resolved' || filter === 'wont_fix') qs.set('status', filter);
       const res = await apiClient.get<ApiResponse<ListData>>(`/admin/bug-reports?${qs}`);
       if (res.data.success && res.data.data) {
         const d = res.data.data;
@@ -96,7 +94,7 @@ export function AdminBugReports({ rangeDays, rangeQuery }: { rangeDays: number; 
     } finally {
       setLoading(false);
     }
-  }, [filter, rangeDays, rangeQuery]);
+  }, [filter, rangeQuery]);
 
   useEffect(() => {
     void load();
