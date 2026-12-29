@@ -914,9 +914,8 @@ export function ProfilePageContent() {
               }
             >
               {(() => {
-                const tokenLimit =
-                  subscriptionData.planConfig?.monthlyTokenLimit ??
-                  subscriptionData.aiWallet.monthly_token_limit;
+                // The wallet holds the limit in force, including one set just for this user.
+                const tokenLimit = subscriptionData.aiWallet.monthly_token_limit;
                 const tokenUsed = subscriptionData.aiWallet.current_token_usage;
                 const tokenRemaining = Math.max(0, tokenLimit - tokenUsed);
                 return (

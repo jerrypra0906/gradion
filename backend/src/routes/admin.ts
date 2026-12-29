@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { CONSENT_VERSIONS } from '../lib/consents.js';
 import { closeAccount, reopenAccount } from '../services/accountClosure.service.js';
 import { prisma } from '../lib/prisma.js';
+import { logger } from '../utils/logger.js';
+import { setCustomTokenLimit } from '../lib/subscription.js';
 import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { EmailService } from '../services/email.service.js';
 import { formatErrorMessage, getUserFacingError } from '../utils/errorResponse.js';
@@ -1721,6 +1723,38 @@ export async function adminRoutes(
         },
       });
 
+      return { success: true, data: updated };
+    }
+  );
+
+  // Give one user their own monthly AI token limit, or null to follow the plan
+  // again. It survives plan changes, plan-limit edits and monthly renewals.
+  fastify.put(
+    '/users/:id/token-limit',
+    { preHandler: [authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const userId = parseInt((request.params as { id: string }).id, 10);
+      const parsed = z
+        .object({ custom_token_limit: z.number().int().min(0).max(10_000_000).nullable() })
+        .safeParse(request.body);
+      if (Number.isNaN(userId) || !parsed.success) {
+        reply.code(400);
+        return { success: false, error: 'Enter a whole number between 0 and 10,000,000.' };
+      }
+
+      const updated = await setCustomTokenLimit(userId, parsed.data.custom_token_limit);
+      if (!updated) {
+        reply.code(404);
+        return { success: false, error: 'This user has no AI token wallet yet.' };
+      }
+      logger.info(
+        {
+          userId,
+          adminId: (request as any).user?.id,
+          customTokenLimit: updated.custom_token_limit,
+        },
+        'Admin changed a user token limit'
+      );
       return { success: true, data: updated };
     }
   );

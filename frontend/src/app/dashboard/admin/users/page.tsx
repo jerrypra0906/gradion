@@ -316,6 +316,11 @@ export default function AdminUsersPage() {
                               <div className="text-gray-900">
                                 {userItem.aiTokenWallet.current_token_usage.toLocaleString()} /{' '}
                                 {userItem.aiTokenWallet.monthly_token_limit.toLocaleString()}
+                                {userItem.aiTokenWallet.custom_token_limit != null && (
+                                  <span className="ml-1.5 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800">
+                                    custom
+                                  </span>
+                                )}
                               </div>
                               <div className="w-full bg-gray-200 rounded-full h-2 mt-1">
                                 <div

@@ -528,13 +528,20 @@ async function runGeminiVideoAnalysis(params: {
 
 // --- Analysis of one video ----------------------------------------------------
 
-async function sendToManualReview(videoId: number, reason: string, notify: { childId: number; childName: string }) {
+type NotifyTarget = { childId: number; childName: string; skip: boolean };
+
+/** Admins are emailed about new videos, not about re-runs they started themselves. */
+function notifyAdmins({ skip, ...child }: NotifyTarget): void {
+  if (!skip) void notifyAdminsOfPendingAiContent({ kind: 'program_video', ...child });
+}
+
+async function sendToManualReview(videoId: number, reason: string, notify: NotifyTarget) {
   await prisma.abaProgramVideo.update({
     where: { id: videoId },
     data: { status: 'manual_review', ai_error: reason.slice(0, 2000) },
   });
   logger.warn({ videoId, reason }, 'Practice video sent to manual review');
-  void notifyAdminsOfPendingAiContent({ kind: 'program_video', ...notify });
+  notifyAdmins(notify);
 }
 
 async function analyzeVideo(videoId: number): Promise<void> {
@@ -547,7 +554,7 @@ async function analyzeVideo(videoId: number): Promise<void> {
     },
   });
   if (!video) return;
-  const notify = { childId: video.child.id, childName: video.child.name };
+  const notify = { childId: video.child.id, childName: video.child.name, skip: video.admin_rerun };
 
   if (video.video_deleted_at) {
     return sendToManualReview(videoId, 'Video file has already been deleted', notify);
@@ -557,10 +564,10 @@ async function analyzeVideo(videoId: number): Promise<void> {
   }
 
   // Families pay a flat credit per analyzed video (raw usage would exceed whole
-  // plan quotas), once: an admin re-run of an already-analyzed video is on us.
+  // plan quotas), once: an analysis an admin asked for is on us.
   const billingUserId = video.child.parent_id;
   const charge = config.ai.programVideoTokenCharge;
-  const billable = video.ai_report_json === null;
+  const billable = video.ai_report_json === null && !video.admin_rerun;
   if (billable) {
     const access = await hasAIAccess(billingUserId);
     if (!access.hasAccess) {
@@ -624,7 +631,7 @@ async function analyzeVideo(videoId: number): Promise<void> {
       });
     }
     logger.info({ videoId, score: report.overall_score, tokens: result.tokensUsed }, 'Practice video analyzed');
-    void notifyAdminsOfPendingAiContent({ kind: 'program_video', ...notify });
+    notifyAdmins(notify);
   } catch (err: any) {
     await sendToManualReview(videoId, `AI analysis failed: ${err?.message || String(err)}`, notify);
   } finally {

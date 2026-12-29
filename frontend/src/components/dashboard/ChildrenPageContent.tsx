@@ -89,7 +89,7 @@ export function ChildrenPageContent() {
 
       if (walletRes?.data.success && walletRes.data.data) {
         const wallet = walletRes.data.data;
-        const limit = wallet.plan_monthly_token_limit ?? wallet.monthly_token_limit;
+        const limit = wallet.monthly_token_limit;
         setTokenWallet({
           monthly_token_limit: limit,
           current_token_usage: wallet.current_token_usage,

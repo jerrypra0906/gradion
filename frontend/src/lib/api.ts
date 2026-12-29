@@ -760,6 +760,8 @@ export interface AITokenWallet {
   user_id: number;
   plan_type: 'free' | 'pro' | 'premium' | 'therapist';
   monthly_token_limit: number;
+  /** This user's own limit set by an admin; null = follows the plan. */
+  custom_token_limit?: number | null;
   current_token_usage: number;
   renewal_date: string;
   last_reset_date: string;
