@@ -383,7 +383,11 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       }
       if (session.status !== 'in_progress') {
         reply.code(409);
-        return { success: false, error: 'This practice session has already been submitted' };
+        return {
+          success: false,
+          error: 'This practice session has already been submitted',
+          code: 'session_closed',
+        };
       }
 
       if (await planEnded(session.week.child_id)) {

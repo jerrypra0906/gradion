@@ -44,6 +44,8 @@ type Props = {
   language: 'en' | 'id';
   /** True while recording or uploading — the runner holds submission until done. */
   onBusyChange?: (busy: boolean) => void;
+  /** The session was submitted elsewhere (another tab or an old page): the runner re-reads it. */
+  onSessionClosed?: () => void;
 };
 
 type RecorderState = 'idle' | 'starting' | 'recording';
@@ -123,6 +125,7 @@ export function ProgramVideoCapture({
   programName,
   language,
   onBusyChange,
+  onSessionClosed,
 }: Props) {
   const isId = language === 'id';
   const [settings, setSettings] = useState<ProgramVideoSettings | null>(null);
@@ -270,6 +273,17 @@ export function ProgramVideoCapture({
           setPlanEnded(true);
           return;
         }
+        // This session was already submitted (from another tab, or this page
+        // was opened before it was): let the runner show the submitted state.
+        if (e?.response?.data?.code === 'session_closed') {
+          setError(
+            isId
+              ? 'Sesi latihan ini sudah dikirim. Mulai sesi latihan baru untuk menambahkan video.'
+              : 'This practice session has already been submitted. Start a new practice session to add a video.',
+          );
+          onSessionClosed?.();
+          return;
+        }
         // A newer video for this program was uploaded (e.g. from another tab)
         // while this one was still uploading: show the newer one instead.
         if (e?.response?.data?.code === 'replaced') {
@@ -301,7 +315,7 @@ export function ProgramVideoCapture({
         setUpload(null);
       }
     },
-    [sessionId, isId],
+    [sessionId, isId, onSessionClosed],
   );
 
   const stopRecording = useCallback(() => {
