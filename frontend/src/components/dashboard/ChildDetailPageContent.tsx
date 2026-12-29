@@ -9,7 +9,6 @@ import {
   Gauge,
   Pencil,
   Play,
-  Plus,
   Sparkles,
   User,
 } from 'lucide-react';
@@ -1177,8 +1176,6 @@ export function ChildDetailPageContent() {
     currentWeekRow && !(isGatedViewer && currentWeekRow.review_status !== 'approved'),
   );
   const isChildInactive = child.is_active === false;
-  const canLogActivity =
-    user.role === 'parent' || user.role === 'therapist' || user.role === 'admin';
   const canDeleteChild =
     (user.role === 'parent' || user.role === 'admin') && !isChildInactive;
 
@@ -1330,30 +1327,15 @@ export function ChildDetailPageContent() {
                       ? 'Mulai latihan hari ini'
                       : "Start today's practice"}
               </Button>
-              <div className="flex flex-wrap items-center justify-between gap-x-4">
-                <button
-                  type="button"
-                  onClick={() => openAbaPrintFlow(currentWeekRow)}
-                  disabled={abaStarting}
-                  className={HERO_LINK_CLASS}
-                >
-                  {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
-                </button>
-                {canLogActivity && (
-                  <Link href={`/dashboard/logs/new?childId=${child.id}`} className={HERO_LINK_CLASS}>
-                    {language === 'id' ? 'Catatan aktivitas baru' : 'New activity log'}
-                  </Link>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => openAbaPrintFlow(currentWeekRow)}
+                disabled={abaStarting}
+                className={HERO_LINK_CLASS}
+              >
+                {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
+              </button>
             </div>
-          )}
-          {!canPractice && canLogActivity && (
-            <Link href={`/dashboard/logs/new?childId=${child.id}`} className="block lg:max-w-xs">
-              <Button variant="brandOnDark" className="w-full">
-                <Plus className="h-4 w-4" aria-hidden />
-                {language === 'id' ? 'Catatan aktivitas baru' : 'New activity log'}
-              </Button>
-            </Link>
           )}
         </section>
 
