@@ -158,11 +158,6 @@ export function WeeklyProgramPageContent() {
       if (!res.data.success || !res.data.data?.session) {
         throw new Error(res.data.error || 'Failed to start session');
       }
-      try {
-        window.localStorage.setItem(`gradion-aba-mode:${childId}`, mode);
-      } catch {
-        // Blocked storage — guided stays the default next time.
-      }
       return res.data.data.session;
     },
     [week, childId],

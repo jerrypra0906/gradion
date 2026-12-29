@@ -294,6 +294,12 @@ type Period = { from: Date; to: Date } | null;
  * stored is_exit flag is NOT used: the browser sets it every time a tab is
  * hidden (phone locked, app switched), which happens several times per visit.
  * For the same reason consecutive rows for one page are merged into one view.
+ *
+ * Two kinds of ended visit are reported apart from drop-offs:
+ *  - finished: a practice session was completed during the visit;
+ *  - unidentified: a dashboard visit that only ever sent login-less rows (the
+ *    app was reopened for a few seconds), so there is no telling who or why.
+ *    These are also left out of the per-page visits, or they would dilute the rate.
  */
 export async function getEngagementReport(period: Period, audience: Audience = 'customers') {
   const inPeriod = period
@@ -308,6 +314,7 @@ export async function getEngagementReport(period: Period, audience: Audience = '
     WITH visit AS (
       SELECT session_id,
              MAX(user_id) AS user_id,
+             MIN(entered_at) AS first_seen,
              MAX(entered_at + duration_ms * INTERVAL '1 millisecond') AS last_seen,
              CASE
                WHEN BOOL_OR(role IN ('admin', 'therapist', 'consultant')) THEN 'team'
@@ -320,12 +327,25 @@ export async function getEngagementReport(period: Period, audience: Audience = '
       WHERE ${inPeriod}
       GROUP BY session_id
     ),
+    outcome AS (
+      SELECT v.*,
+             v.user_id IS NULL AND v.audience <> 'visitor' AS unidentified,
+             EXISTS (
+               SELECT 1 FROM child_aba_program_sessions s
+               WHERE s.user_id = v.user_id
+                 AND s.status = 'completed'
+                 AND s.completed_at BETWEEN v.first_seen AND v.last_seen + INTERVAL '5 minutes'
+             ) AS finished
+      FROM visit v
+      WHERE v.audience IN (${Prisma.join(wanted)})
+    ),
     marked AS (
       SELECT p.id, p.session_id, p.path, p.duration_ms, p.entered_at, v.user_id, v.last_seen,
+             v.finished, v.unidentified,
              CASE WHEN LAG(p.path) OVER w IS DISTINCT FROM p.path THEN 1 ELSE 0 END AS is_new
       FROM analytics_page_views p
-      JOIN visit v ON v.session_id = p.session_id
-      WHERE ${inPeriod} AND v.audience IN (${Prisma.join(wanted)})
+      JOIN outcome v ON v.session_id = p.session_id
+      WHERE ${inPeriod}
       WINDOW w AS (PARTITION BY p.session_id ORDER BY p.entered_at, p.id)
     ),
     numbered AS (
@@ -336,6 +356,8 @@ export async function getEngagementReport(period: Period, audience: Audience = '
       SELECT session_id, step_no, path,
              MAX(user_id) AS user_id,
              SUM(duration_ms) AS duration_ms,
+             BOOL_OR(finished) AS finished,
+             BOOL_OR(unidentified) AS unidentified,
              MAX(last_seen) < ${idleSince} AS ended,
              step_no = MAX(step_no) OVER (PARTITION BY session_id) AS is_last
       FROM numbered
@@ -350,6 +372,7 @@ export async function getEngagementReport(period: Period, audience: Audience = '
         visits: bigint;
         median_duration_ms: number | null;
         drop_offs: bigint;
+        finished: bigint;
         median_before_leaving_ms: number | null;
       }>
     >`
@@ -358,10 +381,12 @@ export async function getEngagementReport(period: Period, audience: Audience = '
              COUNT(*) AS views,
              COUNT(DISTINCT session_id) AS visits,
              PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms) AS median_duration_ms,
-             COUNT(*) FILTER (WHERE is_last AND ended) AS drop_offs,
+             COUNT(*) FILTER (WHERE is_last AND ended AND NOT finished) AS drop_offs,
+             COUNT(*) FILTER (WHERE is_last AND ended AND finished) AS finished,
              PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms)
-               FILTER (WHERE is_last AND ended) AS median_before_leaving_ms
+               FILTER (WHERE is_last AND ended AND NOT finished) AS median_before_leaving_ms
       FROM steps
+      WHERE NOT unidentified
       GROUP BY path
       ORDER BY drop_offs DESC, visits DESC, path
       LIMIT 100
@@ -374,6 +399,8 @@ export async function getEngagementReport(period: Period, audience: Audience = '
         median_duration_ms: number | null;
         single: bigint;
         ended: bigint;
+        finished: bigint;
+        unidentified: bigint;
       }>
     >`
       ${steps}
@@ -382,7 +409,9 @@ export async function getEngagementReport(period: Period, audience: Audience = '
              COUNT(DISTINCT user_id) AS users,
              PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms) AS median_duration_ms,
              COUNT(*) FILTER (WHERE is_last AND step_no = 1) AS single,
-             COUNT(*) FILTER (WHERE is_last AND ended) AS ended
+             COUNT(*) FILTER (WHERE is_last AND ended) AS ended,
+             COUNT(*) FILTER (WHERE is_last AND ended AND finished) AS finished,
+             COUNT(*) FILTER (WHERE is_last AND ended AND unidentified) AS unidentified
       FROM steps
     `,
   ]);
@@ -390,6 +419,7 @@ export async function getEngagementReport(period: Period, audience: Audience = '
   const num = (v: bigint | number | null | undefined) => Number(v ?? 0);
   const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
   const t = totals[0];
+  const droppedOff = num(t?.ended) - num(t?.finished) - num(t?.unidentified);
 
   return {
     audience,
@@ -401,6 +431,9 @@ export async function getEngagementReport(period: Period, audience: Audience = '
       single_page_visits: num(t?.single),
       bounce_rate_pct: pct(num(t?.single), num(t?.visits)),
       ended_visits: num(t?.ended),
+      dropped_off_visits: droppedOff,
+      finished_visits: num(t?.finished),
+      unidentified_visits: num(t?.unidentified),
     },
     pages: pages.map((p) => ({
       path: p.path,
@@ -408,10 +441,12 @@ export async function getEngagementReport(period: Period, audience: Audience = '
       visits: num(p.visits),
       median_duration_ms: Math.round(num(p.median_duration_ms)),
       drop_offs: num(p.drop_offs),
-      /** Of the visits that saw this page, how many ended on it. */
+      /** Visits that ended here after completing a practice session: not a drop-off. */
+      finished: num(p.finished),
+      /** Of the visits that saw this page, how many gave up on it. */
       drop_off_rate_pct: pct(num(p.drop_offs), num(p.visits)),
       /** Of all drop-offs in the report, how many happened here. */
-      share_pct: pct(num(p.drop_offs), num(t?.ended)),
+      share_pct: pct(num(p.drop_offs), droppedOff),
       median_before_leaving_ms: Math.round(num(p.median_before_leaving_ms)),
     })),
   };
