@@ -8,7 +8,8 @@ import { AssessmentReportView } from '@/components/aba/AssessmentReportView';
 import { WeeklyProgramView } from '@/components/aba/WeeklyProgramView';
 import { WeeklyProgramEditor } from '@/components/aba/WeeklyProgramEditor';
 import { MarkdownRichEditor } from '@/components/aba/MarkdownRichEditor';
-import { apiClient, ApiResponse, AiReviewStatus } from '@/lib/api';
+import { WeekVideoEvidencePanel } from '@/components/admin/WeekVideoEvidencePanel';
+import { apiClient, ApiResponse, AiReviewStatus, WeekVideoEvidence } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { canAccessPage } from '@/lib/pageAccess';
 
@@ -33,6 +34,8 @@ type WeekItem = {
   review_status: AiReviewStatus;
   reviewed_at: string | null;
   plan_json: unknown;
+  video_evidence: WeekVideoEvidence | null;
+  videos_reviewed_since: number;
   updated_at: string;
 };
 
@@ -526,6 +529,10 @@ export default function AiContentReviewPage() {
 
                     {open && (
                       <div className="mt-3 space-y-4">
+                        <WeekVideoEvidencePanel
+                          evidence={w.video_evidence}
+                          reviewedSince={w.videos_reviewed_since}
+                        />
                         {/* Parent-style rendered preview */}
                         <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                           <WeeklyProgramView plan={w.plan_json} language={planLanguage(w.plan_json)} />

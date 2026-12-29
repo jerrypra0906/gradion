@@ -11,12 +11,14 @@ import {
   ApiResponse,
   AdminProgramVideoDetail,
   ProgramVideoReport,
+  ReadinessLevel,
   StepVerdict,
   TrialMatchVerdict,
 } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { canAccessPage } from '@/lib/pageAccess';
-import { clock, parseTimestamp, scoreClass } from '@/lib/videoValidation';
+import { clock, parseTimestamp, READINESS_LABEL, READINESS_OPTIONS, scoreClass } from '@/lib/videoValidation';
+import { VideoLearningPanel } from '@/components/admin/VideoLearningPanel';
 
 const STEP_VERDICTS: { value: StepVerdict; label: string }[] = [
   { value: 'followed', label: 'Followed' },
@@ -102,6 +104,27 @@ export default function AdminVideoReviewPage() {
     const t = window.setInterval(() => void load(), 10000);
     return () => window.clearInterval(t);
   }, [processing, load]);
+
+  // After a review the AI works out what to learn from it; show it when ready.
+  const learningPending = detail?.learning?.state === 'pending' && !processing;
+  const videoId = detail?.video.id;
+  useEffect(() => {
+    if (!learningPending || !videoId) return;
+    let tries = 0;
+    const t = window.setInterval(async () => {
+      tries += 1;
+      if (tries >= 12) window.clearInterval(t);
+      try {
+        const res = await apiClient.get<ApiResponse<AdminProgramVideoDetail>>(`/program-videos/admin/videos/${videoId}`);
+        const learning = res.data.data?.learning;
+        // Only this panel is refreshed, so edits in progress are kept.
+        if (learning && learning.state !== 'pending') setDetail((d) => (d ? { ...d, learning } : d));
+      } catch {
+        // Try again on the next round.
+      }
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [learningPending, videoId]);
 
   /** Jump the player to a moment the AI (or a trial tap) points at. */
   const seek = (seconds: number | null) => {
@@ -615,6 +638,57 @@ export default function AdminVideoReviewPage() {
               </div>
             </div>
 
+            <div className="rounded-lg bg-white p-4 shadow">
+              <h2 className="text-sm font-semibold text-gray-900">Is the child ready for the next level?</h2>
+              <p className="text-xs text-gray-600">
+                About the child, not the parent&apos;s score. Not shown to the parent. The next weekly
+                program uses it once you approve this video.
+              </p>
+              <div className="mt-2 grid grid-cols-1 gap-2">
+                <select
+                  value={report.child_readiness.level}
+                  disabled={disabled}
+                  onChange={(e) =>
+                    setReport({
+                      ...report,
+                      child_readiness: { ...report.child_readiness, level: e.target.value as ReadinessLevel },
+                    })
+                  }
+                  className={inputCls}
+                  aria-label="Child's readiness"
+                >
+                  {READINESS_OPTIONS.map((level) => (
+                    <option key={level} value={level}>
+                      {READINESS_LABEL[level]}
+                      {aiReport?.child_readiness.reason && aiReport.child_readiness.level === level ? ' (AI)' : ''}
+                    </option>
+                  ))}
+                </select>
+                {(
+                  [
+                    ['reason', 'Why'],
+                    ['next_step', 'Next step to practise'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="block">
+                    <span className="text-xs font-semibold text-gray-700">{label}</span>
+                    <textarea
+                      rows={2}
+                      value={report.child_readiness[key]}
+                      disabled={disabled}
+                      onChange={(e) =>
+                        setReport({
+                          ...report,
+                          child_readiness: { ...report.child_readiness, [key]: e.target.value },
+                        })
+                      }
+                      className={`${inputCls} mt-1`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
             <div className="rounded-lg border-2 border-[#2BBFAB]/40 bg-[#2BBFAB]/5 p-4 shadow">
               <h2 className="text-sm font-semibold text-gray-900">Shown to the parent</h2>
               <p className="text-xs text-gray-600">
@@ -629,6 +703,9 @@ export default function AdminVideoReviewPage() {
                   onChange={(e) => setReport({ ...report, parent_feedback: e.target.value })}
                   className={`${inputCls} mt-1`}
                 />
+                <span className="mt-1 block text-xs text-gray-600">
+                  The AI learns from this message. Say if the child can move on or should keep practising.
+                </span>
               </label>
               <label className="mt-3 block">
                 <span className="text-xs font-semibold text-gray-700">What went well (one per line)</span>
@@ -692,6 +769,8 @@ export default function AdminVideoReviewPage() {
                 </Button>
               )}
             </div>
+
+            {detail.learning && <VideoLearningPanel learning={detail.learning} />}
 
             {detail.history.length > 0 && (
               <div className="rounded-lg bg-white p-4 shadow">

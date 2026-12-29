@@ -6,6 +6,12 @@ import { prisma } from '../lib/prisma.js';
 import { authenticate, requirePage, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
 import { config } from '../config/env.js';
 import { logger } from '../utils/logger.js';
+import {
+  decideReadiness,
+  MAX_LEARNING_ATTEMPTS,
+  normalizeLearning,
+  processVideoLearning,
+} from '../services/videoLearning.service.js';
 import { formatErrorMessage } from '../utils/errorResponse.js';
 import { scheduleObjectDeletion } from '../services/programVideoRetention.service.js';
 import {
@@ -77,6 +83,23 @@ function replacedMessage(request: { headers: Record<string, unknown> }): string 
 }
 const REVIEWABLE = new Set(['analyzed', 'manual_review']);
 const MAX_BULK_RERUN = 50;
+
+/** What the AI took from the latest review of a video; null before any review. */
+function learningDto(
+  edit: { learning_json: unknown; learning_attempts: number } | undefined,
+  report: ReturnType<typeof normalizeReport>,
+) {
+  if (!edit) return null;
+  if (!edit.learning_json) return { state: edit.learning_attempts >= MAX_LEARNING_ATTEMPTS ? 'failed' : 'pending' };
+  const learning = normalizeLearning(edit.learning_json, true);
+  const hasAccuracy = Boolean((edit.learning_json as { ai_accuracy?: string | null }).ai_accuracy);
+  return {
+    state: 'done',
+    ...learning,
+    ai_accuracy: hasAccuracy ? learning.ai_accuracy : null,
+    decision: decideReadiness(report.child_readiness.level, learning.readiness),
+  };
+}
 
 const initSchema = z.object({
   session_id: z.number().int().positive(),
@@ -665,7 +688,8 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
             }
           : { review_status: filter as 'approved' | 'rejected' };
 
-    const [videos, counts, agreementRows] = await Promise.all([
+    const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [videos, counts, agreementRows, learnedRows] = await Promise.all([
       prisma.abaProgramVideo.findMany({
         where,
         orderBy: { created_at: 'desc' },
@@ -682,14 +706,22 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
       prisma.abaProgramVideoReviewEdit.findMany({
         where: {
           score_delta: { not: null },
-          created_at: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+          created_at: { gte: since30d },
         },
         select: { score_delta: true },
+      }),
+      prisma.abaProgramVideoReviewEdit.findMany({
+        where: { created_at: { gte: since30d } },
+        orderBy: { id: 'desc' },
+        distinct: ['video_id'],
+        select: { learning_json: true },
       }),
     ]);
 
     const countOf = (pred: (r: (typeof counts)[number]) => boolean) =>
       counts.filter(pred).reduce((sum, r) => sum + r._count._all, 0);
+    const accuracyCount = (level: string) =>
+      learnedRows.filter((r) => (r.learning_json as { ai_accuracy?: string } | null)?.ai_accuracy === level).length;
     const deltas = agreementRows.map((r) => Math.abs(r.score_delta ?? 0));
 
     return {
@@ -720,6 +752,11 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
           processing: countOf((r) => r.status === 'queued' || r.status === 'analyzing'),
           approved: countOf((r) => r.review_status === 'approved'),
           rejected: countOf((r) => r.review_status === 'rejected'),
+          ai_accuracy_30d: {
+            accurate: accuracyCount('accurate'),
+            partly_accurate: accuracyCount('partly_accurate'),
+            inaccurate: accuracyCount('inaccurate'),
+          },
           agreement_30d: {
             reviews: deltas.length,
             mean_abs_score_gap: deltas.length
@@ -746,7 +783,7 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
             week: { select: { id: true, week_start: true, plan_json: true } },
             session: { select: { id: true, started_at: true, completed_at: true, guided_results_json: true } },
             reviewEdits: {
-              orderBy: { created_at: 'desc' },
+              orderBy: { id: 'desc' },
               take: 20,
               include: { editor: { select: { name: true } } },
             },
@@ -820,6 +857,7 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
         ai_report: video.ai_report_json ? normalizeReport(video.ai_report_json) : null,
         report,
         playback_url: playbackUrl,
+        learning: learningDto(video.reviewEdits[0], report),
         history: video.reviewEdits.map((e) => ({
           id: e.id,
           editor: e.editor?.name ?? null,
@@ -909,6 +947,9 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
         });
         return v;
       });
+
+      // Compare the AI's review with this one in the background.
+      void processVideoLearning().catch((err) => logger.warn({ err, videoId: id }, 'Video learning failed'));
 
       if (firstApproval) {
         void notifyParentOfVideoFeedback({ childId: video.child_id, programName: video.program_name });

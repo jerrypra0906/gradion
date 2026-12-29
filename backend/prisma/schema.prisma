@@ -246,6 +246,8 @@ model ChildAbaProgramWeek {
   /// How this program came to exist, e.g. 'auto_progress_gate' when generated
   /// automatically after the practice targets were achieved.
   generated_by        String?
+  /// Reviewed practice videos this program was based on. Admins only.
+  video_evidence_json Json?
   // AI weekly-program admin-review gate (hidden from parents until approved).
   review_status       AiReviewStatus       @default(pending)
   reviewed_at         DateTime?
@@ -408,18 +410,21 @@ model AbaProgramVideo {
 /// AI-vs-admin snapshot written on every video review. Feeds the video AI
 /// calibration examples and the AI/admin agreement metric.
 model AbaProgramVideoReviewEdit {
-  id           Int            @id @default(autoincrement())
-  video_id     Int
-  program_id   String
-  program_name String
-  language     String
-  editor_id    Int?
-  decision     AiReviewStatus
-  ai_json      Json
-  admin_json   Json
+  id                Int            @id @default(autoincrement())
+  video_id          Int
+  program_id        String
+  program_name      String
+  language          String
+  editor_id         Int?
+  decision          AiReviewStatus
+  ai_json           Json
+  admin_json        Json
   /// final_score - ai_score (null when there was no AI score).
-  score_delta  Int?
-  created_at   DateTime       @default(now())
+  score_delta       Int?
+  /// What the AI learned from this review; null = not processed yet.
+  learning_json     Json?
+  learning_attempts Int            @default(0)
+  created_at        DateTime       @default(now())
 
   video  AbaProgramVideo @relation(fields: [video_id], references: [id], onDelete: Cascade)
   editor User?           @relation("ProgramVideoReviewer", fields: [editor_id], references: [id], onDelete: SetNull)
