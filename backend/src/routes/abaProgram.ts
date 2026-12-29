@@ -406,13 +406,14 @@ export async function abaProgramRoutes(
           program_progress: computeWeekProgramProgress(w),
         }));
 
-        // Parents only see a week's plan once an admin approves it.
+        // Parents only see a week's plan once an admin approves it, and never the
+        // clinical video evidence behind it.
         const gatedWeeks =
           user.role === 'parent'
             ? withProgress.map((w) =>
                 w.review_status === 'approved'
-                  ? w
-                  : { ...w, plan_json: null, therapy_notes_json: null }
+                  ? { ...w, video_evidence_json: null }
+                  : { ...w, plan_json: null, therapy_notes_json: null, video_evidence_json: null }
               )
             : withProgress;
 
@@ -489,7 +490,9 @@ export async function abaProgramRoutes(
         }
 
         const gatedWeek =
-          user.role === 'parent' ? { ...week, plan_json: null, therapy_notes_json: null } : week;
+          user.role === 'parent'
+            ? { ...week, plan_json: null, therapy_notes_json: null, video_evidence_json: null }
+            : week;
 
         return { success: true, data: { week: gatedWeek, tokens_used: result.tokensUsed } };
       } catch (error: unknown) {
@@ -538,7 +541,7 @@ export async function abaProgramRoutes(
         const currentPlan: any = week.plan_json;
         const currentLang: 'en' | 'id' = currentPlan?.language === 'id' ? 'id' : 'en';
         if (currentLang === to) {
-          return { success: true, data: { week, tokens_used: 0, cached: true } };
+          return { success: true, data: { week: { ...week, video_evidence_json: null }, tokens_used: 0, cached: true } };
         }
 
         // Serve the cached translation instantly when we already have one for
@@ -555,7 +558,7 @@ export async function abaProgramRoutes(
             where: { id: week.id },
             data: { plan_json: cachedTarget as any, plan_json_i18n: cache as any },
           });
-          return { success: true, data: { week: updated, tokens_used: 0, cached: true } };
+          return { success: true, data: { week: { ...updated, video_evidence_json: null }, tokens_used: 0, cached: true } };
         }
 
         // Only the AI path needs subscription access and token quota — cached
@@ -604,7 +607,7 @@ export async function abaProgramRoutes(
           data: { plan_json: reconciled as any, plan_json_i18n: cache as any },
         });
 
-        return { success: true, data: { week: updated, tokens_used: translated.tokensUsed } };
+        return { success: true, data: { week: { ...updated, video_evidence_json: null }, tokens_used: translated.tokensUsed } };
       } catch (error: unknown) {
         logger.error({ err: error }, 'Failed to translate ABA week');
         reply.code(500);

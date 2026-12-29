@@ -6,196 +6,10 @@ import { downloadToTemp } from '../lib/privateMedia.js';
 import { checkTokenQuota, hasAIAccess, updateTokenUsage } from './ai.service.js';
 import { overlayMasterTeachingFields } from './abaMasterProgram.service.js';
 import { notifyAdminsOfPendingAiContent } from './reviewNotification.service.js';
+import { emptyReport, strList, normalizeReport, REPORT_JSON_SCHEMA, str } from './programVideoReport.js';
+import { normalizeLearning, redactNames } from './videoLearning.service.js';
 
-// --- Report shape -------------------------------------------------------------
-
-export type StepVerdict = 'followed' | 'partial' | 'missed' | 'not_observable';
-export type TrialMatchVerdict = 'matches' | 'partially_matches' | 'does_not_match' | 'not_applicable';
-
-export interface ProgramVideoReport {
-  /** 0-100: how closely the parent followed this program's guidance. */
-  overall_score: number;
-  confidence: 'high' | 'medium' | 'low';
-  /** Clinical summary for the reviewing admin. */
-  summary: string;
-  video_quality: { usable: boolean; issues: string[] };
-  steps: Array<{ step: string; verdict: StepVerdict; timestamp: string | null; note: string }>;
-  prompting: { score: number; notes: string; events: Array<{ timestamp: string; detail: string }> };
-  reinforcement: { score: number; notes: string; events: Array<{ timestamp: string; detail: string }> };
-  trial_recording_match: { verdict: TrialMatchVerdict; notes: string };
-  /** Parent-facing. */
-  strengths: string[];
-  /** Parent-facing. */
-  improvements: string[];
-  /** Parent-facing message, warm and specific. */
-  parent_feedback: string;
-}
-
-const STEP_VERDICTS: StepVerdict[] = ['followed', 'partial', 'missed', 'not_observable'];
-const MATCH_VERDICTS: TrialMatchVerdict[] = ['matches', 'partially_matches', 'does_not_match', 'not_applicable'];
-
-const REPORT_JSON_SCHEMA = {
-  type: 'object',
-  properties: {
-    overall_score: { type: 'integer', minimum: 0, maximum: 100 },
-    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-    summary: { type: 'string' },
-    video_quality: {
-      type: 'object',
-      properties: { usable: { type: 'boolean' }, issues: { type: 'array', items: { type: 'string' } } },
-      required: ['usable', 'issues'],
-    },
-    steps: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          step: { type: 'string' },
-          verdict: { type: 'string', enum: STEP_VERDICTS },
-          timestamp: { type: ['string', 'null'] },
-          note: { type: 'string' },
-        },
-        required: ['step', 'verdict', 'note'],
-      },
-    },
-    prompting: {
-      type: 'object',
-      properties: {
-        score: { type: 'integer', minimum: 0, maximum: 100 },
-        notes: { type: 'string' },
-        events: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { timestamp: { type: 'string' }, detail: { type: 'string' } },
-            required: ['timestamp', 'detail'],
-          },
-        },
-      },
-      required: ['score', 'notes', 'events'],
-    },
-    reinforcement: {
-      type: 'object',
-      properties: {
-        score: { type: 'integer', minimum: 0, maximum: 100 },
-        notes: { type: 'string' },
-        events: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { timestamp: { type: 'string' }, detail: { type: 'string' } },
-            required: ['timestamp', 'detail'],
-          },
-        },
-      },
-      required: ['score', 'notes', 'events'],
-    },
-    trial_recording_match: {
-      type: 'object',
-      properties: { verdict: { type: 'string', enum: MATCH_VERDICTS }, notes: { type: 'string' } },
-      required: ['verdict', 'notes'],
-    },
-    strengths: { type: 'array', items: { type: 'string' } },
-    improvements: { type: 'array', items: { type: 'string' } },
-    parent_feedback: { type: 'string' },
-  },
-  required: [
-    'overall_score',
-    'confidence',
-    'summary',
-    'video_quality',
-    'steps',
-    'prompting',
-    'reinforcement',
-    'trial_recording_match',
-    'strengths',
-    'improvements',
-    'parent_feedback',
-  ],
-};
-
-function clampScore(v: unknown): number {
-  const n = Math.round(Number(v));
-  if (!Number.isFinite(n)) return 0;
-  return Math.max(0, Math.min(100, n));
-}
-
-function str(v: unknown, max = 4000): string {
-  return String(v ?? '').trim().slice(0, max);
-}
-
-function strList(v: unknown, maxItems = 12): string[] {
-  return Array.isArray(v) ? v.map((x) => str(x, 600)).filter(Boolean).slice(0, maxItems) : [];
-}
-
-function eventList(v: unknown): Array<{ timestamp: string; detail: string }> {
-  if (!Array.isArray(v)) return [];
-  return v
-    .map((e: any) => ({ timestamp: str(e?.timestamp, 16), detail: str(e?.detail, 600) }))
-    .filter((e) => e.detail)
-    .slice(0, 30);
-}
-
-/** Coerce model output (or an admin-edited report) into a well-formed report. */
-export function normalizeReport(raw: unknown): ProgramVideoReport {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
-  const confidence = ['high', 'medium', 'low'].includes(r.confidence) ? r.confidence : 'low';
-  return {
-    overall_score: clampScore(r.overall_score),
-    confidence,
-    summary: str(r.summary),
-    video_quality: {
-      usable: r.video_quality?.usable !== false,
-      issues: strList(r.video_quality?.issues),
-    },
-    steps: Array.isArray(r.steps)
-      ? r.steps
-          .map((s: any) => ({
-            step: str(s?.step, 600),
-            verdict: (STEP_VERDICTS.includes(s?.verdict) ? s.verdict : 'not_observable') as StepVerdict,
-            timestamp: s?.timestamp ? str(s.timestamp, 16) : null,
-            note: str(s?.note, 800),
-          }))
-          .filter((s: { step: string }) => s.step)
-          .slice(0, 20)
-      : [],
-    prompting: {
-      score: clampScore(r.prompting?.score),
-      notes: str(r.prompting?.notes),
-      events: eventList(r.prompting?.events),
-    },
-    reinforcement: {
-      score: clampScore(r.reinforcement?.score),
-      notes: str(r.reinforcement?.notes),
-      events: eventList(r.reinforcement?.events),
-    },
-    trial_recording_match: {
-      verdict: (MATCH_VERDICTS.includes(r.trial_recording_match?.verdict)
-        ? r.trial_recording_match.verdict
-        : 'not_applicable') as TrialMatchVerdict,
-      notes: str(r.trial_recording_match?.notes),
-    },
-    strengths: strList(r.strengths),
-    improvements: strList(r.improvements),
-    parent_feedback: str(r.parent_feedback),
-  };
-}
-
-/** Starting point for an admin reviewing a video the AI could not analyze. */
-export function emptyReport(steps: string[]): ProgramVideoReport {
-  return normalizeReport({
-    overall_score: 0,
-    confidence: 'low',
-    video_quality: { usable: true, issues: [] },
-    steps: steps.map((step) => ({ step, verdict: 'not_observable', timestamp: null, note: '' })),
-    prompting: { score: 0, notes: '', events: [] },
-    reinforcement: { score: 0, notes: '', events: [] },
-    trial_recording_match: { verdict: 'not_applicable', notes: '' },
-    strengths: [],
-    improvements: [],
-    parent_feedback: '',
-  });
-}
+export { emptyReport, normalizeReport };
 
 // --- Context assembly ---------------------------------------------------------
 
@@ -363,6 +177,9 @@ export async function getVideoCalibrationExamples(params: {
 }): Promise<unknown[]> {
   const take = params.take ?? 5;
   const select = {
+    video_id: true,
+    learning_json: true,
+    video: { select: { child: { select: { name: true } }, uploader: { select: { name: true } } } },
     program_name: true,
     decision: true,
     ai_json: true,
@@ -372,6 +189,8 @@ export async function getVideoCalibrationExamples(params: {
 
   const sameProgram = await prisma.abaProgramVideoReviewEdit.findMany({
     where: { program_id: params.programId },
+    // Saving a review twice must not count it twice.
+    distinct: ['video_id'],
     orderBy: { created_at: 'desc' },
     take: 3,
     select,
@@ -382,6 +201,7 @@ export async function getVideoCalibrationExamples(params: {
       language: params.language,
       OR: [{ score_delta: { gte: 10 } }, { score_delta: { lte: -10 } }, { decision: 'rejected' }],
     },
+    distinct: ['video_id'],
     orderBy: { created_at: 'desc' },
     take: Math.max(0, take - sameProgram.length),
     select,
@@ -399,15 +219,43 @@ export async function getVideoCalibrationExamples(params: {
       })
       .filter(Boolean)
       .slice(0, 4);
+    const learning = e.learning_json ? normalizeLearning(e.learning_json, Boolean((e.ai_json as any)?.report)) : null;
+    // These examples are used for other families' videos.
+    const anonymous = (s: string) => redactNames(s, [e.video.child.name, e.video.uploader.name]);
     return {
       program: e.program_name,
       admin_decision: e.decision,
       ai_score: (e.ai_json as any)?.score ?? null,
       admin_score: (e.admin_json as any)?.score ?? null,
-      ai_summary: ai.summary.slice(0, 240),
-      admin_feedback_to_parent: String((e.admin_json as any)?.feedback_text ?? '').slice(0, 300),
-      admin_rejection_reason: (e.admin_json as any)?.rejection_reason ?? null,
+      ai_summary: anonymous(ai.summary).slice(0, 240),
+      ai_message_to_parent: anonymous(ai.parent_feedback).slice(0, 300),
+      admin_feedback_to_parent: anonymous(String((e.admin_json as any)?.feedback_text ?? '')).slice(0, 300),
+      admin_rejection_reason: anonymous(String((e.admin_json as any)?.rejection_reason ?? '')) || null,
+      ai_readiness: ai.child_readiness.level,
+      admin_readiness: admin.child_readiness.level,
+      how_accurate_the_ai_was: learning?.ai_accuracy ?? null,
+      what_the_ai_got_wrong: learning?.got_wrong ?? [],
+      lesson: learning?.lesson || null,
       step_verdict_corrections: changedSteps,
+    };
+  });
+}
+
+/** Earlier approved reviews of this child on this program, so progress is judged over time. */
+export async function getChildProgramHistory(childId: number, programId: string, videoId: number): Promise<unknown[]> {
+  const rows = await prisma.abaProgramVideo.findMany({
+    where: { child_id: childId, program_id: programId, review_status: 'approved', id: { not: videoId } },
+    orderBy: { created_at: 'desc' },
+    take: 3,
+    select: { created_at: true, final_score: true, feedback_text: true, final_report_json: true },
+  });
+  return rows.map((v) => {
+    const r = normalizeReport(v.final_report_json);
+    return {
+      date: v.created_at.toISOString().slice(0, 10),
+      parent_score: v.final_score,
+      child_readiness: r.child_readiness.level,
+      clinician_message: String(v.feedback_text ?? '').slice(0, 400),
     };
   });
 }
@@ -420,6 +268,7 @@ export function buildVideoPrompt(params: {
   guidance: ProgramGuidance;
   trialLog: string;
   calibration: unknown[];
+  history: unknown[];
 }): string {
   const lang = params.language === 'id' ? 'Bahasa Indonesia' : 'English';
   return `You are an experienced Board Certified Behavior Analyst (BCBA) reviewing a parent's home video of ONE practice run of ONE ABA program with their child (${params.childFirstName}).
@@ -427,7 +276,7 @@ export function buildVideoPrompt(params: {
 Your job: judge how closely the PARENT carried out this program as described in its guidance below — the "About this program" details and the "Guide" (steps, prompt hierarchy, mastery criteria). Score the parent's fidelity to the guidance, not the child's ability.
 
 Write EVERY text field in ${lang}.
-- "summary", step "note", "notes", event "detail": for the clinical reviewer — precise, observable facts.
+- "summary", step "note", "notes", event "detail", "child_readiness": for the clinical reviewer — precise, observable facts.
 - "strengths", "improvements", "parent_feedback": shown to the parent. Warm, encouraging, specific and practical; plain language, no jargon; never shame. Celebrate what went well first. At most 2-3 improvements, each a concrete thing to try next time.
 
 PROGRAM GUIDANCE (what the parent was asked to do):
@@ -438,7 +287,7 @@ ${params.trialLog}
 
 ${
   params.calibration.length
-    ? `CALIBRATION — how the clinical admins corrected previous AI reviews. Apply the same standards (scoring strictness, what counts as followed, tone of parent feedback):
+    ? `CALIBRATION — how the clinical admins corrected previous AI reviews. The admin is always right. Apply the same standards (scoring strictness, what counts as followed, content and tone of the message to the parent, when a child is ready to advance), follow every "lesson", and do not repeat what the AI got wrong:
 ${JSON.stringify(params.calibration, null, 2)}
 `
     : ''
@@ -448,7 +297,21 @@ ${JSON.stringify(params.calibration, null, 2)}
 - 50-69: several steps missed or prompting/reinforcement often off-protocol.
 - below 50: the program was largely not carried out as described.
 
-INSTRUCTIONS:
+CHILD READINESS ("child_readiness") — about the CHILD, separate from the parent's score:
+- "ready_to_advance": the child responds correctly and independently, at the level of the mastery criteria, so a harder step or program makes sense.
+- "keep_practicing": the child is learning but still needs prompts, is inconsistent, or this is the first good session.
+- "needs_easier_step": the child mostly cannot do it even with help, or is clearly distressed by the difficulty.
+- "cannot_judge": the child's responses are not visible or too few.
+Use the video first, then the recorded trials and the earlier reviews. One video is rarely proof of mastery: when unsure between two levels choose the more cautious one. "reason": what you saw the child do. "next_step": the one next target you suggest. This is a suggestion that a clinician confirms; do not promise a new level in "parent_feedback".
+
+${
+  params.history.length
+    ? `EARLIER REVIEWS of this child on this program (clinician-approved, newest first):
+${JSON.stringify(params.history, null, 2)}
+
+`
+    : ''
+}INSTRUCTIONS:
 - Fill "steps" with one entry per guide step (use the program's "steps"; fall back to "guided_activity_steps"), with a verdict and the MM:SS where it happened (null if not observable).
 - Timestamps are MM:SS from the start of the video.
 - "trial_recording_match": compare the parent's recorded trials with what you see (independent vs prompted vs incorrect). Use "not_applicable" if no trials were recorded.
@@ -589,6 +452,7 @@ async function analyzeVideo(videoId: number): Promise<void> {
     programId: video.program_id,
     language: planLanguage,
   });
+  const history = await getChildProgramHistory(video.child.id, video.program_id, videoId);
   const prompt = buildVideoPrompt({
     childFirstName: video.child.name.split(/\s+/)[0] || video.child.name,
     language: planLanguage,
@@ -600,6 +464,7 @@ async function analyzeVideo(videoId: number): Promise<void> {
       durationSeconds: video.duration_seconds,
     }),
     calibration,
+    history,
   });
 
   let temp: { path: string; cleanup: () => Promise<void> } | null = null;

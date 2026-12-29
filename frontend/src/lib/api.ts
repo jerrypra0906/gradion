@@ -438,6 +438,42 @@ export type ProgramVideoUploadTarget =
 export type StepVerdict = 'followed' | 'partial' | 'missed' | 'not_observable';
 export type TrialMatchVerdict = 'matches' | 'partially_matches' | 'does_not_match' | 'not_applicable';
 
+export type ReadinessLevel = 'ready_to_advance' | 'keep_practicing' | 'needs_easier_step' | 'cannot_judge';
+
+export type AiAccuracy = 'accurate' | 'partly_accurate' | 'inaccurate';
+
+/** What the AI took from the latest review of a video. */
+export type VideoLearning =
+  | { state: 'pending' | 'failed' }
+  | {
+      state: 'done';
+      ai_accuracy: AiAccuracy | null;
+      got_right: string[];
+      got_wrong: string[];
+      lesson: string;
+      readiness: ReadinessLevel;
+      readiness_basis: string;
+      next_focus: string;
+      decision: { level: ReadinessLevel; source: 'clinician' | 'message' | null; conflict: boolean };
+    };
+
+/** The reviewed videos a weekly program was based on (admins only). */
+export interface WeekVideoEvidence {
+  generated_at: string;
+  awaiting_review: number;
+  programs: Array<{
+    program_id: string;
+    program_name: string;
+    reviewed_videos: number;
+    latest_video_date: string;
+    readiness: ReadinessLevel;
+    readiness_source: 'clinician' | 'message' | null;
+    readiness_conflict: boolean;
+    readiness_reason: string;
+    next_step: string;
+  }>;
+}
+
 export interface ProgramVideoReport {
   overall_score: number;
   confidence: 'high' | 'medium' | 'low';
@@ -447,6 +483,7 @@ export interface ProgramVideoReport {
   prompting: { score: number; notes: string; events: Array<{ timestamp: string; detail: string }> };
   reinforcement: { score: number; notes: string; events: Array<{ timestamp: string; detail: string }> };
   trial_recording_match: { verdict: TrialMatchVerdict; notes: string };
+  child_readiness: { level: ReadinessLevel; reason: string; next_step: string };
   strengths: string[];
   improvements: string[];
   parent_feedback: string;
@@ -476,6 +513,7 @@ export interface AdminProgramVideoStats {
   processing: number;
   approved: number;
   rejected: number;
+  ai_accuracy_30d: Record<AiAccuracy, number>;
   agreement_30d: {
     reviews: number;
     mean_abs_score_gap: number | null;
@@ -509,6 +547,7 @@ export interface AdminProgramVideoDetail {
     session_started_at: string;
     session_completed_at: string | null;
   };
+  learning: VideoLearning | null;
   guidance: ProgramGuidance | null;
   trials: Array<{ index: number; result: string; phase_or_target: string; offset_seconds: number | null }>;
   ai_report: ProgramVideoReport | null;

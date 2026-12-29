@@ -285,8 +285,15 @@ Hard requirements:
 - If master_program_library_json is provided and a program clearly matches an existing master, REUSE that master program by copying its id + core fields (do not invent a new id).
 - Masters with "curated": true are admin-approved exemplars. Prefer reusing curated masters when they fit the child. When you create a NEW program, imitate the curated masters' naming style, tone, target structure, materials style, and level of detail.
 - If admin_curation_examples_json is provided, it shows how clinic admins corrected AI-generated programs (before -> after). Learn from these corrections and apply the same standards (wording, specificity, realistic trials/materials) to EVERY program in this plan.
+- If video_reviews_json is provided, a clinician watched the child, so it outweighs the parent's recorded trials when they disagree (especially when recorded_trials_match_video is "does_not_match"). For each entry, by "readiness":
+  - ready_to_advance: do not repeat the program unchanged. Replace it with the NEXT level: a more complex master program, or a NEW program with a new id and name that builds on it. Use next_step when given.
+  - keep_practicing: keep the program at the same level and put the clinician's points into its steps and prompts.
+  - needs_easier_step: replace it with an easier prerequisite or a smaller step, with more help in the prompts.
+  - cannot_judge: decide from the other data.
+  - readiness_conflict true: the reviewer's choice and message disagreed; stay with the more cautious level given.
+  parent_fidelity_scores measure the PARENT, not the child: when low, do not make the program harder because of it or blame the child; cover try_next_time and clinician_message in parent_coaching instead. Say briefly in "rationale" when a video review shaped a program, in kind words a parent understands: no scores, no criticism of the parent, no mention of the child crying or failing.
 - For the FIRST weekly program (is_first_program=true), prioritize foundational programs similar to the reference cases (reinforcer development, waiting/tolerance, imitation, receptive instructions) before advanced skills.
-- If carry_over_programs_json is provided (the child scored below the advancement threshold), you MUST include ALL of those programs in this plan — keep their ids, names, and core content identical (you may simplify targets or reduce trials slightly for reinforcement) — and ADD 2-3 NEW complementary programs that address the observed weaknesses.
+- If carry_over_programs_json is provided (the child scored below the advancement threshold, or a clinician's video review asks for more practice), you MUST include ALL of those programs in this plan — keep their ids, names, and core content identical (you may simplify targets or reduce trials slightly for reinforcement) — and ADD 2-3 NEW complementary programs that address the observed weaknesses.
 
 JSON shape (all keys required unless empty arrays):
 {
@@ -396,6 +403,7 @@ export async function generateWeeklyAbaPlanJson(input: {
   isFirstProgram?: boolean;
   statedGoals?: unknown | null;
   clinicalReviewComments?: unknown | null;
+  videoReviews?: unknown | null;
 }): Promise<{ json: unknown; tokensUsed: number } | null> {
   const prevNotes =
     input.previousTherapyNotesJson === null || input.previousTherapyNotesJson === undefined
@@ -447,6 +455,8 @@ export async function generateWeeklyAbaPlanJson(input: {
       ? 'null'
       : JSON.stringify(input.clinicalReviewComments);
 
+  const videoReviews = input.videoReviews ? JSON.stringify(input.videoReviews) : 'null';
+
   const user = `Create the weekly plan.
 
 language: ${input.language}
@@ -461,7 +471,7 @@ ${master}
 admin_curation_examples_json (how admins corrected AI programs — imitate the "after" style):
 ${curation}
 
-carry_over_programs_json (score below threshold — keep ALL of these in the new plan and add 2-3 new ones):
+carry_over_programs_json (these need more practice — keep ALL of these in the new plan and add 2-3 new ones):
 ${carryOver}
 
 similar_autism_cases_json (reference exemplars from master case library):
@@ -489,6 +499,9 @@ ${learning}
 
 clinical_review_comments_json (therapist/parent log & session reviews — address flagged concerns):
 ${clinicalReviews}
+
+video_reviews_json (clinician-approved reviews of the family's practice videos, one entry per program):
+${videoReviews}
 `;
 
   // Attempt 1: full plan. The required JSON — 5-8 programs each carrying

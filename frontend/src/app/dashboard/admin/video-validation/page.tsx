@@ -218,6 +218,12 @@ export default function AdminVideoValidationPage() {
                   ? `avg gap ${agreement.mean_abs_score_gap} pts · ${agreement.reviews} reviews`
                   : 'No reviews yet'}
               </div>
+              {Object.values(stats.ai_accuracy_30d).some(Boolean) && (
+                <div className="mt-1 text-xs text-gray-500">
+                  {stats.ai_accuracy_30d.accurate} accurate · {stats.ai_accuracy_30d.partly_accurate} partly ·{' '}
+                  {stats.ai_accuracy_30d.inaccurate} wrong
+                </div>
+              )}
             </div>
           </div>
         )}

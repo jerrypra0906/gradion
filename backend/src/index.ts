@@ -32,6 +32,7 @@ import { modulesRoutes } from './routes/modules.js';
 import { abaProgramRoutes } from './routes/abaProgram.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { programVideosRoutes } from './routes/programVideos.js';
+import { startVideoLearningWorker } from './services/videoLearning.service.js';
 import { startProgramVideoWorker } from './services/programVideoAnalysis.service.js';
 import {
   purgeExpiredProgramVideos,
@@ -331,6 +332,7 @@ async function start() {
 
     // AI analysis of submitted practice videos (resumes any queued work).
     startProgramVideoWorker();
+    startVideoLearningWorker();
 
     // Closed accounts are shut out by the auth middleware from the first request.
     await refreshClosedAccounts().catch((err) => logger.error({ err }, 'Could not load closed accounts'));

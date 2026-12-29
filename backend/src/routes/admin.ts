@@ -2078,6 +2078,24 @@ export async function adminRoutes(
         created_at: c.created_at,
       }));
 
+      // Reviews finished after a program was written: it doesn't know about them.
+      const waiting = weeks.filter((w) => w.review_status === 'pending');
+      const reviewed = waiting.length
+        ? await prisma.abaProgramVideo.findMany({
+            where: {
+              child_id: { in: waiting.map((w) => w.child_id) },
+              review_status: 'approved',
+              reviewed_at: { not: null },
+            },
+            select: { child_id: true, reviewed_at: true },
+          })
+        : [];
+      const reviewedSince = (childId: number, evidence: unknown) => {
+        const at = Date.parse((evidence as { generated_at?: string } | null)?.generated_at ?? '');
+        if (Number.isNaN(at)) return 0;
+        return reviewed.filter((v) => v.child_id === childId && v.reviewed_at!.getTime() > at).length;
+      };
+
       const weekItems = weeks.map((w) => ({
         week_id: w.id,
         child_id: w.child_id,
@@ -2088,6 +2106,9 @@ export async function adminRoutes(
         review_status: w.review_status,
         reviewed_at: w.reviewed_at,
         plan_json: w.plan_json,
+        video_evidence: w.video_evidence_json,
+        videos_reviewed_since:
+          w.review_status === 'pending' ? reviewedSince(w.child_id, w.video_evidence_json) : 0,
         updated_at: w.updated_at,
       }));
 

@@ -24,6 +24,11 @@ import {
   getPreviousWeekSessionContext,
 } from './abaProgramLearning.service.js';
 import { computeWeekProgramProgress } from './abaProgramProgress.service.js';
+import {
+  countUnreviewedVideos,
+  getVideoEvidenceForChild,
+  programsToCarryOver,
+} from './videoLearning.service.js';
 import { notifyAdminsOfPendingAiContent } from './reviewNotification.service.js';
 
 /** Programs run for 7 days from the day they are generated (not calendar weeks). */
@@ -187,6 +192,7 @@ async function generateAbaWeekForChildInner(input: {
     }
   }
 
+  const videoEvidence = await getVideoEvidenceForChild(input.childId);
   let carryOverPrograms: unknown | null = null;
   const latestWeek = await prisma.childAbaProgramWeek.findFirst({
     where: { child_id: input.childId },
@@ -209,9 +215,12 @@ async function generateAbaWeekForChildInner(input: {
               }). Keep practicing the current program first.`;
         return { ok: false, error: msg, code: 409 };
       }
-      if (progress.mode === 'reinforce') {
-        carryOverPrograms = (latestWeek.plan_json as { programs?: unknown[] } | null)?.programs ?? null;
-      }
+      carryOverPrograms = programsToCarryOver({
+        mode: progress.mode,
+        weekId: latestWeek.id,
+        programs: (latestWeek.plan_json as { programs?: Array<{ id?: unknown }> } | null)?.programs ?? [],
+        evidence: videoEvidence,
+      });
     }
   }
 
@@ -275,6 +284,7 @@ async function generateAbaWeekForChildInner(input: {
     isFirstProgram,
     statedGoals: goals,
     clinicalReviewComments: learningInsights?.clinical_reviews ?? null,
+    videoReviews: videoEvidence.length ? videoEvidence : null,
   });
 
   if (!ai) {
@@ -334,6 +344,13 @@ async function generateAbaWeekForChildInner(input: {
     isFirstProgram,
   });
 
+  // Shown to the admin who reviews this program.
+  const videoEvidenceJson = {
+    generated_at: new Date().toISOString(),
+    awaiting_review: await countUnreviewedVideos(input.childId),
+    programs: videoEvidence,
+  };
+
   const week = await prisma.childAbaProgramWeek.upsert({
     where: { child_id_week_start: { child_id: input.childId, week_start: weekStart } },
     create: {
@@ -344,6 +361,7 @@ async function generateAbaWeekForChildInner(input: {
       mainstream_goal_met: mainstream,
       review_status: 'pending',
       generated_by: input.generatedBy ?? null,
+      video_evidence_json: videoEvidenceJson,
     },
     update: {
       status: 'active',
@@ -355,6 +373,7 @@ async function generateAbaWeekForChildInner(input: {
       reviewed_at: null,
       reviewed_by: null,
       generated_by: input.generatedBy ?? null,
+      video_evidence_json: videoEvidenceJson,
     },
   });
 
