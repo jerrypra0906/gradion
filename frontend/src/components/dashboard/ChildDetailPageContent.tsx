@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Gauge,
   Pencil,
+  Play,
   Plus,
   Sparkles,
   User,
@@ -86,6 +87,9 @@ function humanYmd(ymd: string | null, language: string): string {
   });
 }
 
+const HERO_LINK_CLASS =
+  'inline-flex min-h-[44px] items-center rounded text-sm font-medium text-[#BFE9E2] underline underline-offset-2 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-g-teal';
+
 function quotaBarColor(percentage: number) {
   if (percentage >= 100) return 'bg-red-500';
   if (percentage >= 80) return 'bg-[#FFB900]';
@@ -119,6 +123,9 @@ export function ChildDetailPageContent() {
   const [abaGenerating, setAbaGenerating] = useState(false);
   const [abaModalOpen, setAbaModalOpen] = useState(false);
   const [abaUploading, setAbaUploading] = useState(false);
+  const [abaStarting, setAbaStarting] = useState(false);
+  /** Blocks a second tap that lands before the disabled state has rendered. */
+  const abaStartingRef = useRef(false);
   const [abaActiveWeek, setAbaActiveWeek] = useState<AbaProgramWeek | null>(null);
   const [abaSessionId, setAbaSessionId] = useState<number | null>(null);
   const [abaChosenMode, setAbaChosenMode] = useState<'guided' | 'upload' | null>(null);
@@ -441,7 +448,7 @@ export function ChildDetailPageContent() {
 
     autoStartHandledRef.current = true;
     if (autoStartPrint) openAbaPrintFlow(currentWeekRow);
-    else openAbaStartModal(currentWeekRow);
+    else startGuidedPractice(currentWeekRow);
     // Drop the flag from the URL without a Next.js navigation — router.replace
     // re-fetches the route and tears down the modal state we just set.
     try {
@@ -453,30 +460,15 @@ export function ChildDetailPageContent() {
   }, [autoStartProgram, abaLoading, currentWeekRow?.id, child?.id]);
 
   /**
-   * "Mulai program" used to open a modal asking how to run it — two neutral
-   * cards, no default, the previous answer forgotten — every single day, when
-   * the answer is the same one the family gave yesterday. Go straight into the
-   * guided session; the printed sheet stays reachable as a quiet link, and
-   * whichever path the parent used last becomes the default.
+   * Starting always means the guided session. This used to repeat whichever
+   * mode was used last, so one look at the printed sheet turned the start
+   * button into a photo upload from then on. Paper has its own link.
    */
-  const openAbaStartModal = (week: AbaProgramWeek, programId?: string | null) => {
-    let remembered: 'guided' | 'upload' = 'guided';
-    try {
-      if (window.localStorage.getItem(`gradion-aba-mode:${params.id}`) === 'upload') {
-        remembered = 'upload';
-      }
-    } catch {
-      // Blocked storage — guided is the right default anyway.
-    }
+  const startGuidedPractice = (week: AbaProgramWeek, programId?: string | null) => {
     setAbaActiveWeek(week);
     setAbaSessionId(null);
     setAbaChosenMode(null);
     setAbaStartProgramId(programId || null);
-    if (remembered === 'upload') {
-      setAbaModalOpen(true);
-      void handleChooseAbaMode('upload', week, programId || null);
-      return;
-    }
     void handleChooseAbaMode('guided', week, programId || null);
   };
 
@@ -510,17 +502,15 @@ export function ChildDetailPageContent() {
     // the matching state setters have not committed yet at that point.
     const activeWeek = week ?? abaActiveWeek;
     const activeProgramId = programId !== undefined ? programId : abaStartProgramId;
-    if (!child || !activeWeek) return;
+    // One tap, one session: every start creates a row on the server.
+    if (!child || !activeWeek || abaStartingRef.current) return;
+    abaStartingRef.current = true;
     try {
+      setAbaStarting(true);
       setAbaError('');
       setAbaChosenMode(mode);
       const session = await createAbaSession(activeWeek, mode);
       setAbaSessionId(session.id);
-      try {
-        window.localStorage.setItem(`gradion-aba-mode:${params.id}`, mode);
-      } catch {
-        // Non-fatal: the default just stays "guided" next time.
-      }
       if (mode === 'guided') {
         resetAbaModal();
         router.push(
@@ -530,8 +520,10 @@ export function ChildDetailPageContent() {
         );
       }
     } catch (err: any) {
-      setAbaError(err.message || err.response?.data?.error || 'Failed to start session');
-      setAbaModalOpen(true);
+      setAbaError(err.response?.data?.error || err.message || 'Failed to start session');
+    } finally {
+      abaStartingRef.current = false;
+      setAbaStarting(false);
     }
   };
 
@@ -1180,7 +1172,13 @@ export function ChildDetailPageContent() {
     !hasApprovedAssessment &&
     !hasApprovedAbaWeek &&
     Boolean((child.initial_observation as any)?.obs1);
+  /** The current program is approved (or the viewer may see it anyway), so practice can start. */
+  const canPractice = Boolean(
+    currentWeekRow && !(isGatedViewer && currentWeekRow.review_status !== 'approved'),
+  );
   const isChildInactive = child.is_active === false;
+  const canLogActivity =
+    user.role === 'parent' || user.role === 'therapist' || user.role === 'admin';
   const canDeleteChild =
     (user.role === 'parent' || user.role === 'admin') && !isChildInactive;
 
@@ -1303,7 +1301,53 @@ export function ChildDetailPageContent() {
               aria-valuemax={100}
             />
           </div>
-          {(user.role === 'parent' || user.role === 'therapist' || user.role === 'admin') && (
+          {/*
+            What a parent opens this page to do comes first. The start button
+            used to sit below the whole checklist and assessment report.
+          */}
+          {canPractice && currentWeekRow && (
+            <div className="space-y-1 lg:max-w-md">
+              <Button
+                variant="brandOnDark"
+                className="w-full gap-2"
+                disabled={abaStarting}
+                onClick={() =>
+                  resumableSession
+                    ? router.push(
+                        `/dashboard/children/${child.id}/aba-program?weekId=${currentWeekRow.id}&sessionId=${resumableSession.session.id}`,
+                      )
+                    : startGuidedPractice(currentWeekRow)
+                }
+              >
+                <Play className="h-4 w-4 shrink-0" aria-hidden />
+                {abaStarting
+                  ? t('loading')
+                  : resumableSession
+                    ? language === 'id'
+                      ? `Lanjutkan sesi — ${resumableSession.label}`
+                      : `Resume session — ${resumableSession.label}`
+                    : language === 'id'
+                      ? 'Mulai latihan hari ini'
+                      : "Start today's practice"}
+              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <button
+                  type="button"
+                  onClick={() => openAbaPrintFlow(currentWeekRow)}
+                  disabled={abaStarting}
+                  className={HERO_LINK_CLASS}
+                >
+                  {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
+                </button>
+                {canLogActivity && (
+                  <Link href={`/dashboard/logs/new?childId=${child.id}`} className={HERO_LINK_CLASS}>
+                    {language === 'id' ? 'Catatan aktivitas baru' : 'New activity log'}
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+          {!canPractice && canLogActivity && (
             <Link href={`/dashboard/logs/new?childId=${child.id}`} className="block lg:max-w-xs">
               <Button variant="brandOnDark" className="w-full">
                 <Plus className="h-4 w-4" aria-hidden />
@@ -1312,6 +1356,12 @@ export function ChildDetailPageContent() {
             </Link>
           )}
         </section>
+
+        {abaError && !abaModalOpen && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {abaError}
+          </div>
+        )}
 
         {!isParentOnlyViewer && (
           <DashboardStatCard
@@ -1392,132 +1442,11 @@ export function ChildDetailPageContent() {
           </div>
         )}
 
-        {(child.environment || (child.parent && user.role !== 'parent')) && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {child.environment && (
-              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#152354]/5">
-                <h3 className="font-montserrat text-sm font-bold text-[#152354]">{t('environment')}</h3>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#152354]/75">
-                  {child.environment}
-                </p>
-              </div>
-            )}
-            {child.parent && user.role !== 'parent' && (
-              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#152354]/5">
-                <h3 className="font-montserrat text-sm font-bold text-[#152354]">Parent</h3>
-                <p className="mt-2 text-sm font-semibold text-[#152354]">{child.parent.name}</p>
-                <p className="text-sm text-[#152354]/60">{child.parent.email}</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {child.initial_observation && (
-          <DashboardCollapsibleSection
-            title={t('initialObservationChecklist')}
-            subtitle={t('initialObservationCapturedSubtitle')}
-          >
-              {renderChecklist(child.initial_observation)}
-
-              <div className="mt-6 rounded-xl border border-[#2BBFAB]/20 bg-[#2BBFAB]/5 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-[#2BBFAB]/15 p-2">
-                      <Sparkles className="h-4 w-4 text-[#2BBFAB]" aria-hidden />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-[#152354]">{t('aiInitialAssessment')}</h3>
-                      <p className="text-xs text-[#152354]/60">{t('aiAssessmentSubtitle')}</p>
-                    </div>
-                  </div>
-                  {!assessmentForLanguage && !assessmentPending && !aiSetupRunning && aiBlockedReason === null && (
-                    <div className="flex items-center gap-2">
-                      {language === 'id' && englishAssessment ? (
-                        <div className="text-xs font-medium text-[#152354]/70">
-                          {generatingAssessment ? t('translating') : t('translating')}
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="brand"
-                          onClick={() => handleAssessmentAction('generate')}
-                          disabled={generatingAssessment}
-                        >
-                          {generatingAssessment ? `${t('loading')}...` : t('generate')}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {aiBlockedReason && (
-                  <div className="mt-3 rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
-                    <div className="font-semibold">
-                      {language === 'id'
-                        ? 'Laporan asesmen & program mingguan belum dapat dibuat'
-                        : 'The assessment report and weekly program could not be created yet'}
-                    </div>
-                    <p className="mt-1 text-[#152354]/80">{aiBlockedReason}</p>
-                    <p className="mt-1 text-[#152354]/70">
-                      {language === 'id'
-                        ? 'Data observasi awal ananda sudah tersimpan dengan aman. Setelah langganan aktif kembali, laporan dan program akan dibuat otomatis.'
-                        : "Your child's initial observation is saved safely. Once the subscription is active again, the report and program are generated automatically."}
-                    </p>
-                    {user.role === 'parent' && (
-                      <Link href="/dashboard/checkout" className="mt-3 inline-block">
-                        <Button size="sm" variant="brand">
-                          {language === 'id' ? 'Lihat paket langganan' : 'View subscription plans'}
-                        </Button>
-                      </Link>
-                    )}
-                  </div>
-                )}
-
-                {assessmentError && (
-                  <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                    {assessmentError}
-                  </div>
-                )}
-
-                {assessmentPending && (
-                  <div className="mt-4 rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
-                    {language === 'id'
-                      ? 'Laporan AI sedang menunggu peninjauan admin. Laporan akan terlihat setelah disetujui.'
-                      : 'This AI report is awaiting admin review. It will appear once approved.'}
-                    {user?.role === 'admin' && (
-                      <>
-                        {' '}
-                        <Link
-                          href="/dashboard/admin/ai-content-review"
-                          className="font-semibold text-[#152354] underline hover:text-[#0E6B62]"
-                        >
-                          {language === 'id' ? 'Tinjau sekarang →' : 'Review it now →'}
-                        </Link>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {assessmentForLanguage && (
-                  <div className="mt-4 rounded-xl border border-[#E5E8EB] bg-white p-4">
-                    {renderPrettyAssessment(assessmentForLanguage)}
-                  </div>
-                )}
-              </div>
-          </DashboardCollapsibleSection>
-        )}
-
         <DashboardCollapsibleSection
           title={t('abaProgramTitle')}
           subtitle={t('abaProgramSubtitle')}
           bodyClassName="space-y-4"
         >
-            {abaError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {abaError}
-              </div>
-            )}
-
             {abaTranslating && (
               <div className="flex items-center gap-3 rounded-xl border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-3 py-2 text-sm text-[#152354]">
                 <span
@@ -1534,8 +1463,8 @@ export function ChildDetailPageContent() {
               <div className="rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
                 {aiBlockedReason
                   ? language === 'id'
-                    ? 'Program mingguan dibuat otomatis setelah laporan asesmen tersedia. Lihat keterangan pada bagian Laporan Asesmen di atas.'
-                    : 'The weekly program is generated automatically once the assessment report exists. See the note in the Assessment Report section above.'
+                    ? 'Program mingguan dibuat otomatis setelah laporan asesmen tersedia. Lihat keterangan pada bagian Laporan Asesmen di bawah.'
+                    : 'The weekly program is generated automatically once the assessment report exists. See the note in the Assessment Report section below.'
                   : t('abaProgramNeedAssessment')}
               </div>
             )}
@@ -1834,50 +1763,16 @@ export function ChildDetailPageContent() {
               </div>
             )}
 
-            {currentWeekRow && !(isGatedViewer && currentWeekRow.review_status !== 'approved') && (
+            {currentWeekRow && canPractice && (
               <div className="space-y-3 rounded-xl border border-[#E5E8EB] bg-[#FDF8F1]/30 p-4">
-                {/* A monospace `active` state chip told the parent nothing they could act on. */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  {isParentOnlyViewer ? (
-                    <span />
-                  ) : (
-                    <div className="text-sm font-semibold text-[#152354]">
-                      {t('status')}:{' '}
-                      <span className="rounded-full border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-2 py-0.5 font-mono text-xs text-[#0E6B62]">
-                        {currentWeekRow.status}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
-                    {/* The most likely session is the interrupted one. Offer it back. */}
-                    {resumableSession ? (
-                      <Button
-                        size="sm"
-                        variant="brand"
-                        onClick={() =>
-                          router.push(
-                            `/dashboard/children/${child.id}/aba-program?weekId=${currentWeekRow.id}&sessionId=${resumableSession.session.id}`,
-                          )
-                        }
-                      >
-                        {language === 'id'
-                          ? `Lanjutkan sesi — ${resumableSession.label}`
-                          : `Resume session — ${resumableSession.label}`}
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="brand" onClick={() => openAbaStartModal(currentWeekRow)}>
-                        {language === 'id' ? 'Mulai latihan hari ini' : "Start today's practice"}
-                      </Button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => openAbaPrintFlow(currentWeekRow)}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded px-2 text-xs font-medium text-[#152354]/60 underline underline-offset-2 hover:text-[#0E6B62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2BBFAB]/40"
-                    >
-                      {language === 'id' ? 'Pakai lembar cetak' : 'Use the printed sheet'}
-                    </button>
+                {!isParentOnlyViewer && (
+                  <div className="text-sm font-semibold text-[#152354]">
+                    {t('status')}:{' '}
+                    <span className="rounded-full border border-[#2BBFAB]/25 bg-[#2BBFAB]/10 px-2 py-0.5 font-mono text-xs text-[#0E6B62]">
+                      {currentWeekRow.status}
+                    </span>
                   </div>
-                </div>
+                )}
 
                 {Array.isArray((currentWeekRow.plan_json as any)?.programs) && (
                   <div className="space-y-2">
@@ -2045,7 +1940,12 @@ export function ChildDetailPageContent() {
                                       </a>
                                     </div>
                                   ) : null}
-                                  <Button size="sm" variant="brand" onClick={() => openAbaStartModal(currentWeekRow, pid)}>
+                                  <Button
+                                    size="sm"
+                                    variant="brand"
+                                    disabled={abaStarting}
+                                    onClick={() => startGuidedPractice(currentWeekRow, pid)}
+                                  >
                                     {t('abaProgramStartThisTask')}
                                   </Button>
                                 </div>
@@ -2144,6 +2044,123 @@ export function ChildDetailPageContent() {
             )}
         </DashboardCollapsibleSection>
 
+        {/* Reference material: folded away once the report is there to be read. */}
+        {child.initial_observation && (
+          <DashboardCollapsibleSection
+            title={t('aiInitialAssessment')}
+            subtitle={t('aiAssessmentSubtitle')}
+            defaultOpen={!assessmentForLanguage}
+          >
+                  {!assessmentForLanguage && !assessmentPending && !aiSetupRunning && aiBlockedReason === null && (
+                    <div className="flex items-center gap-2">
+                      {language === 'id' && englishAssessment ? (
+                        <div className="text-xs font-medium text-[#152354]/70">
+                          {generatingAssessment ? t('translating') : t('translating')}
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="brand"
+                          onClick={() => handleAssessmentAction('generate')}
+                          disabled={generatingAssessment}
+                        >
+                          {generatingAssessment ? `${t('loading')}...` : t('generate')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                {!assessmentForLanguage && !assessmentPending && !aiBlockedReason && aiSetupRunning && (
+                  <p className="text-sm text-[#152354]/70">
+                    {language === 'id' ? 'Laporan sedang ditulis…' : 'The report is being written…'}
+                  </p>
+                )}
+
+                {aiBlockedReason && (
+                  <div className="mt-3 rounded-xl border border-[#FFB900]/40 bg-[#FFB900]/10 px-4 py-3 text-sm text-[#152354]">
+                    <div className="font-semibold">
+                      {language === 'id'
+                        ? 'Laporan asesmen & program mingguan belum dapat dibuat'
+                        : 'The assessment report and weekly program could not be created yet'}
+                    </div>
+                    <p className="mt-1 text-[#152354]/80">{aiBlockedReason}</p>
+                    <p className="mt-1 text-[#152354]/70">
+                      {language === 'id'
+                        ? 'Data observasi awal ananda sudah tersimpan dengan aman. Setelah langganan aktif kembali, laporan dan program akan dibuat otomatis.'
+                        : "Your child's initial observation is saved safely. Once the subscription is active again, the report and program are generated automatically."}
+                    </p>
+                    {user.role === 'parent' && (
+                      <Link href="/dashboard/checkout" className="mt-3 inline-block">
+                        <Button size="sm" variant="brand">
+                          {language === 'id' ? 'Lihat paket langganan' : 'View subscription plans'}
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+                )}
+
+                {assessmentError && (
+                  <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    {assessmentError}
+                  </div>
+                )}
+
+                {assessmentPending && (
+                  <div className="mt-4 rounded-xl border border-[#FFB900]/30 bg-[#FFB900]/10 px-3 py-2 text-sm text-[#152354]">
+                    {language === 'id'
+                      ? 'Laporan AI sedang menunggu peninjauan admin. Laporan akan terlihat setelah disetujui.'
+                      : 'This AI report is awaiting admin review. It will appear once approved.'}
+                    {user?.role === 'admin' && (
+                      <>
+                        {' '}
+                        <Link
+                          href="/dashboard/admin/ai-content-review"
+                          className="font-semibold text-[#152354] underline hover:text-[#0E6B62]"
+                        >
+                          {language === 'id' ? 'Tinjau sekarang →' : 'Review it now →'}
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {assessmentForLanguage && (
+                  <div className="mt-4 rounded-xl border border-[#E5E8EB] bg-white p-4">
+                    {renderPrettyAssessment(assessmentForLanguage)}
+                  </div>
+                )}
+          </DashboardCollapsibleSection>
+        )}
+
+        {child.initial_observation && (
+          <DashboardCollapsibleSection
+            title={t('initialObservationChecklist')}
+            subtitle={t('initialObservationCapturedSubtitle')}
+            defaultOpen={false}
+          >
+            {renderChecklist(child.initial_observation)}
+          </DashboardCollapsibleSection>
+        )}
+
+        {(child.environment || (child.parent && user.role !== 'parent')) && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {child.environment && (
+              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#152354]/5">
+                <h3 className="font-montserrat text-sm font-bold text-[#152354]">{t('environment')}</h3>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#152354]/75">
+                  {child.environment}
+                </p>
+              </div>
+            )}
+            {child.parent && user.role !== 'parent' && (
+              <div className="rounded-2xl border border-[#E5E8EB] bg-white p-5 shadow-sm shadow-[#152354]/5">
+                <h3 className="font-montserrat text-sm font-bold text-[#152354]">Parent</h3>
+                <p className="mt-2 text-sm font-semibold text-[#152354]">{child.parent.name}</p>
+                <p className="text-sm text-[#152354]/60">{child.parent.email}</p>
+              </div>
+            )}
+          </div>
+        )}
+
         {abaModalOpen && abaActiveWeek && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#152354]/50 px-4 backdrop-blur-sm">
             <div className="w-full max-w-lg rounded-2xl border border-[#E5E8EB] bg-white p-6 shadow-xl">
@@ -2169,7 +2186,6 @@ export function ChildDetailPageContent() {
                 </div>
               )}
 
-              {/* Switching back: guided becomes the default again next time. */}
               <button
                 type="button"
                 onClick={() => {

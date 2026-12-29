@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, ListChecks, MessageSquare, Pause, Play, PlayCircle, Target, X } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard';
-import { apiClient, ApiResponse, AbaProgramWeek } from '@/lib/api';
+import { apiClient, ApiResponse, AbaProgramSession, AbaProgramWeek } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -14,6 +14,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { planLanguageNotice, useAbaPlanLanguage } from '@/hooks/useAbaPlanLanguage';
 import { moduleForProgram, moduleLengthLabel } from '@/lib/modules';
 import { cn, stripListNumber } from '@/lib/utils';
+import { PracticeDoneView } from '@/components/aba/PracticeDoneView';
 import { ProgramVideoCapture } from '@/components/aba/ProgramVideoCapture';
 
 type GuidedActivity = {
@@ -525,6 +526,18 @@ export function AbaProgramPageContent() {
   // final: the server ignores its autosaves and rejects its videos, so any
   // practice recorded here would be lost. Send the parent back to start a new run.
   const urlSession = week.sessions?.find((s) => s.id === sessionId) || null;
+  if (urlSession?.status === 'completed') {
+    return (
+      <DashboardLayout>
+        <PracticeDoneView
+          week={week}
+          session={urlSession}
+          childId={childId}
+          language={language === 'id' ? 'id' : 'en'}
+        />
+      </DashboardLayout>
+    );
+  }
   if (urlSession && urlSession.status !== 'in_progress') {
     return (
       <DashboardLayout>
@@ -620,15 +633,29 @@ export function AbaProgramPageContent() {
       setSubmitting(true);
       setError('');
       const payload = buildResultsPayload();
-      const res = await apiClient.post(
+      const res = await apiClient.post<ApiResponse<{ session: AbaProgramSession }>>(
         `/aba-program/children/${childId}/weeks/${week.id}/sessions/${sessionId}/complete-guided`,
         { results: payload }
       );
-      if (!(res.data as any).success) {
-        setError((res.data as any).error || 'Failed to submit');
+      const saved = res.data.data?.session;
+      if (!res.data.success || !saved) {
+        setError(res.data.error || 'Failed to submit');
         return;
       }
-      router.push(`/dashboard/children/${childId}`);
+      // The results are in. The sessions-left count comes from the server; if
+      // that read fails, the summary shows without it rather than out of date.
+      const fresh = await apiClient
+        .get<ApiResponse<{ weeks: AbaProgramWeek[] }>>(
+          `/aba-program/children/${childId}/weeks?lang=${language === 'id' ? 'id' : 'en'}`
+        )
+        .then((r) => r.data.data?.weeks?.find((w) => w.id === week.id))
+        .catch(() => undefined);
+      const base = fresh ?? { ...week, program_progress: null };
+      setWeek({
+        ...base,
+        sessions: [saved, ...(base.sessions ?? []).filter((s) => s.id !== saved.id)],
+      });
+      window.scrollTo(0, 0);
     } catch (e: any) {
       setError(e.response?.data?.error || 'Failed to submit');
     } finally {

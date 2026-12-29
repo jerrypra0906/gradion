@@ -13,6 +13,9 @@ export type EngagementReport = {
     single_page_visits: number;
     bounce_rate_pct: number;
     ended_visits: number;
+    dropped_off_visits: number;
+    finished_visits: number;
+    unidentified_visits: number;
   };
   pages: Array<{
     path: string;
@@ -20,6 +23,7 @@ export type EngagementReport = {
     visits: number;
     median_duration_ms: number;
     drop_offs: number;
+    finished: number;
     drop_off_rate_pct: number;
     share_pct: number;
     median_before_leaving_ms: number;
@@ -66,7 +70,6 @@ const PAGE_NAMES: Record<string, string> = {
 
 /** Pages where leaving usually means the visitor finished, not gave up. */
 const NATURAL_END = new Set([
-  '/dashboard/children/:id/aba-program',
   '/dashboard/logs/:id/review',
   '/verify-email',
 ]);
@@ -172,6 +175,7 @@ export function DropOffReport({
             <h3 className="text-lg font-semibold text-gray-900">Where people leave</h3>
             <p className="text-sm text-gray-600">
               The last page of each visit. A visit ends after 30 minutes without activity.
+              Leaving after a finished practice session is not counted as a drop-off.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -216,6 +220,42 @@ export function DropOffReport({
           </p>
         ) : (
           <div className={loading ? 'opacity-60' : ''}>
+            {totals && (
+              <div className="border-b border-gray-200 px-5 py-4">
+                <h4 className="mb-3 text-sm font-semibold text-gray-900">
+                  How {totals.ended_visits} visits ended
+                </h4>
+                <dl className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      label: 'Dropped off',
+                      value: totals.dropped_off_visits,
+                      hint: 'Ranked by page below.',
+                      tone: 'border-red-200 bg-red-50 text-red-800',
+                    },
+                    {
+                      label: 'Finished a practice session',
+                      value: totals.finished_visits,
+                      hint: 'They did what they came for.',
+                      tone: 'border-green-200 bg-green-50 text-green-800',
+                    },
+                    {
+                      label: 'No login recorded',
+                      value: totals.unidentified_visits,
+                      hint: 'Mostly the app reopened for a few seconds. Left out of the pages below.',
+                      tone: 'border-gray-200 bg-gray-50 text-gray-800',
+                    },
+                  ].map((o) => (
+                    <div key={o.label} className={`rounded-lg border p-3 ${o.tone}`}>
+                      <dt className="text-sm font-medium">{o.label}</dt>
+                      <dd className="mt-0.5 text-2xl font-bold tabular-nums">{o.value}</dd>
+                      <dd className="mt-0.5 text-xs text-gray-700">{o.hint}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
             {worst.length > 0 && (
               <div className="border-b border-gray-200 px-5 py-4">
                 <h4 className="mb-3 text-sm font-semibold text-gray-900">Biggest drop-off points</h4>
@@ -226,7 +266,7 @@ export function DropOffReport({
                         {i + 1}. {pageName(p.path)}
                       </div>
                       <div className="mt-1 text-2xl font-bold text-red-800">
-                        {p.drop_offs} <span className="text-sm font-medium">visits ended here</span>
+                        {p.drop_offs} <span className="text-sm font-medium">dropped off here</span>
                       </div>
                       <p className="mt-1 text-sm text-gray-700">
                         {p.drop_off_rate_pct}% of the {p.visits} visits that opened it, and{' '}
@@ -249,8 +289,9 @@ export function DropOffReport({
                 <thead className="bg-gray-50">
                   <tr className="text-left text-xs font-medium text-gray-600">
                     <th className="px-5 py-2">Page</th>
-                    <th className="px-4 py-2">Visits that ended here</th>
+                    <th className="px-4 py-2">Dropped off here</th>
                     <th className="px-4 py-2">Drop-off rate</th>
+                    <th className="px-4 py-2 text-right">Finished practice</th>
                     <th className="px-4 py-2 text-right">Visits</th>
                     <th className="whitespace-nowrap px-4 py-2 text-right">Time before leaving</th>
                   </tr>
@@ -284,6 +325,9 @@ export function DropOffReport({
                         {p.visits < MIN_VISITS && (
                           <span className="ml-2 text-xs text-gray-500">few visits</span>
                         )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-sm tabular-nums text-gray-800">
+                        {p.finished || '—'}
                       </td>
                       <td className="px-4 py-2.5 text-right text-sm tabular-nums text-gray-800">
                         {p.visits}
