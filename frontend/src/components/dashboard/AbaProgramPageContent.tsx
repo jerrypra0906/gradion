@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ListChecks, MessageSquare, Pause, Play, PlayCircle, Target, X } from 'lucide-react';
@@ -437,6 +437,36 @@ export function AbaProgramPageContent() {
     onTranslated: () => setReloadToken((n) => n + 1),
   });
 
+  // The session can be submitted while this page stays open (another tab, or a
+  // page left open from before). Re-read it when the page comes back into view
+  // or the server says so, and only swap the week in once the session is no
+  // longer in progress, so trials recorded here are never overwritten.
+  const recheckSession = useCallback(async () => {
+    if (!weekId || !sessionId) return;
+    try {
+      const res = await apiClient.get<ApiResponse<{ weeks: AbaProgramWeek[] }>>(
+        `/aba-program/children/${childId}/weeks?lang=${language === 'id' ? 'id' : 'en'}`
+      );
+      const w = res.data.data?.weeks?.find((x) => x.id === weekId);
+      const s = w?.sessions?.find((x) => x.id === sessionId);
+      if (w && s && s.status !== 'in_progress') setWeek(w);
+    } catch {
+      // Non-fatal: the next action re-checks with the server.
+    }
+  }, [childId, weekId, sessionId, language]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void recheckSession();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
+  }, [recheckSession]);
+
   // Autosave every scored trial, so an interrupted session is resumable rather
   // than lost. Debounced because a parent taps through trials quickly.
   useEffect(() => {
@@ -784,6 +814,7 @@ export function AbaProgramPageContent() {
             programName={String(linkedProgram?.name ?? current.title ?? '')}
             language={language === 'id' ? 'id' : 'en'}
             onBusyChange={setVideoBusy}
+            onSessionClosed={recheckSession}
           />
         )}
 
