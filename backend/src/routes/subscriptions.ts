@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, requireRole, AuthenticatedRequest } from '../middleware/auth.js';
-import { getPlanConfig, calculateEndDate, provisionNewUserTrialSubscription, getEffectivePlanConfig, ensureAITokenWallet, syncWalletsForPlanType } from '../lib/subscription.js';
+import { getPlanConfig, calculateEndDate, provisionNewUserTrialSubscription, getEffectivePlanConfig, ensureAITokenWallet, syncWalletsForPlanType, effectiveTokenLimit } from '../lib/subscription.js';
 import { PaymentService } from '../services/payment.service.js';
 import { SubscriptionNotificationService } from '../services/subscriptionNotification.service.js';
 import { logger } from '../utils/logger.js';
@@ -254,7 +254,7 @@ export async function subscriptionsRoutes(
         data: updated,
         message:
           walletsSynced > 0
-            ? `Plan updated. Synced token limit to ${walletsSynced} active wallet(s).`
+            ? `Plan updated. Synced token limit to ${walletsSynced} active wallet(s). Users with their own limit keep it.`
             : 'Plan updated successfully.',
       };
     }
@@ -794,11 +794,14 @@ export async function subscriptionsRoutes(
         updateData.end_date = calculateEndDate(startDate, planConfig.weeks);
 
         // Update AI wallet
+        const currentWallet = await prisma.aITokenWallet.findUnique({
+          where: { user_id: subscription.user_id },
+        });
         await prisma.aITokenWallet.update({
           where: { user_id: subscription.user_id },
           data: {
             plan_type: body.plan_type,
-            monthly_token_limit: planConfig.monthlyTokenLimit,
+            monthly_token_limit: effectiveTokenLimit(currentWallet, planConfig.monthlyTokenLimit),
           },
         });
       }
@@ -931,7 +934,7 @@ export async function subscriptionsRoutes(
           where: { id: wallet.id },
           data: {
             current_token_usage: 0,
-            monthly_token_limit: planConfig.monthlyTokenLimit,
+            monthly_token_limit: effectiveTokenLimit(wallet, planConfig.monthlyTokenLimit),
             renewal_date: newRenewalDate,
             last_reset_date: now,
           },
@@ -1200,7 +1203,7 @@ export async function subscriptionsRoutes(
         where: { id: existingWallet.id },
         data: {
           plan_type: request.plan_type,
-          monthly_token_limit: planConfig.monthlyTokenLimit,
+          monthly_token_limit: effectiveTokenLimit(existingWallet, planConfig.monthlyTokenLimit),
         },
       });
     } else {

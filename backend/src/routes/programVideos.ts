@@ -76,6 +76,7 @@ function replacedMessage(request: { headers: Record<string, unknown> }): string 
     : 'This video was replaced by a newer one for the same program, so it was not saved.';
 }
 const REVIEWABLE = new Set(['analyzed', 'manual_review']);
+const MAX_BULK_RERUN = 50;
 
 const initSchema = z.object({
   session_id: z.number().int().positive(),
@@ -921,7 +922,29 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
     }
   });
 
-  /** Re-run the AI (e.g. after a failure). Not billed to the family again. */
+  /**
+   * Run the AI on several videos at once. Like the single re-run it is free for
+   * the family and ignores their quota. Videos whose file is gone or that are
+   * already being processed are skipped.
+   */
+  fastify.post('/admin/videos/reanalyze', { preHandler: adminOnly }, async (request, reply) => {
+    const parsed = z
+      .object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_BULK_RERUN) })
+      .safeParse(request.body);
+    if (!parsed.success) {
+      reply.code(400);
+      return { success: false, error: `Select between 1 and ${MAX_BULK_RERUN} videos.` };
+    }
+    const ids = [...new Set(parsed.data.ids)];
+    const { count } = await prisma.abaProgramVideo.updateMany({
+      where: { id: { in: ids }, video_deleted_at: null, status: { in: [...REVIEWABLE] as any } },
+      data: { status: 'queued', ai_error: null, admin_rerun: true },
+    });
+    if (count) kickProgramVideoWorker();
+    return { success: true, data: { queued: count, skipped: ids.length - count } };
+  });
+
+  /** Re-run the AI (e.g. after a failure or an empty quota). Never billed to the family. */
   fastify.post('/admin/videos/:id/reanalyze', { preHandler: adminOnly }, async (request, reply) => {
     const id = parseInt((request.params as any).id, 10);
     const video = Number.isNaN(id) ? null : await prisma.abaProgramVideo.findUnique({ where: { id } });
@@ -939,7 +962,7 @@ export async function programVideosRoutes(fastify: FastifyInstance, _options: Fa
     }
     await prisma.abaProgramVideo.update({
       where: { id },
-      data: { status: 'queued', ai_error: null },
+      data: { status: 'queued', ai_error: null, admin_rerun: true },
     });
     kickProgramVideoWorker();
     return { success: true, data: { queued: true } };

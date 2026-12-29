@@ -15,6 +15,20 @@ import { useAuthStore } from '@/store/authStore';
 import { canAccessPage } from '@/lib/pageAccess';
 import { clock, scoreClass } from '@/lib/videoValidation';
 
+/** Must match MAX_BULK_RERUN in the backend. */
+const MAX_BULK_RERUN = 50;
+
+const canRerun = (v: AdminProgramVideoListItem) =>
+  !v.video_deleted_at && (v.status === 'analyzed' || v.status === 'manual_review');
+
+/** Why a video has no AI score, in a few words; the full reason is on its page. */
+function noScoreReason(v: AdminProgramVideoListItem): string | null {
+  if (v.status !== 'manual_review' || !v.ai_error) return null;
+  if (/quota/i.test(v.ai_error)) return "AI skipped: family's tokens used up";
+  if (/no AI access/i.test(v.ai_error)) return 'AI skipped: plan has no AI access';
+  return 'AI could not analyze this video';
+}
+
 type ReviewFilter = 'pending' | 'approved' | 'rejected' | 'all';
 
 function StatusChip({ v }: { v: AdminProgramVideoListItem }) {
@@ -53,6 +67,9 @@ export default function AdminVideoValidationPage() {
   const [stats, setStats] = useState<AdminProgramVideoStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [rerunning, setRerunning] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -97,6 +114,53 @@ export default function AdminVideoValidationPage() {
         v.uploader.name.toLowerCase().includes(q),
     );
   }, [videos, search]);
+
+  // Only what is visible and can be re-run counts, so a search or refresh never
+  // leaves hidden videos selected.
+  const rerunnable = useMemo(() => shown.filter(canRerun), [shown]);
+  const chosen = rerunnable.filter((v) => selected.has(v.id));
+  const allChosen = rerunnable.length > 0 && chosen.length === rerunnable.length;
+
+  const toggle = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const rerunSelected = async () => {
+    const n = chosen.length;
+    if (
+      !window.confirm(
+        `Run the AI on ${n} video${n === 1 ? '' : 's'}? A new AI score replaces any existing one. The families are not charged tokens.`,
+      )
+    )
+      return;
+    try {
+      setRerunning(true);
+      setError('');
+      setMsg('');
+      const res = await apiClient.post<ApiResponse<{ queued: number; skipped: number }>>(
+        '/program-videos/admin/videos/reanalyze',
+        { ids: chosen.map((v) => v.id) },
+      );
+      if (!res.data.success || !res.data.data) {
+        setError(res.data.error || 'Failed to start the AI analysis');
+        return;
+      }
+      const { queued, skipped } = res.data.data;
+      setMsg(
+        `${queued} video${queued === 1 ? '' : 's'} sent to the AI. Scores appear here as each one finishes.` +
+          (skipped ? ` ${skipped} skipped (already processing, or the file is gone).` : ''),
+      );
+      setSelected(new Set());
+      await load();
+    } catch (e: any) {
+      setError(e.response?.data?.error || 'Failed to start the AI analysis');
+    } finally {
+      setRerunning(false);
+    }
+  };
 
   if (!canAccess) {
     return (
@@ -193,10 +257,49 @@ export default function AdminVideoValidationPage() {
           <div className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
         )}
 
+        {msg && (
+          <div role="status" className="rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            {msg}
+          </div>
+        )}
+
+        {chosen.length > 0 && (
+          <div className="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-[#2BBFAB]/40 bg-[#E9F8F5] px-4 py-3 text-sm text-gray-900 shadow">
+            <span className="font-semibold">
+              {chosen.length} selected
+              {chosen.length > MAX_BULK_RERUN && ` — choose at most ${MAX_BULK_RERUN}`}
+            </span>
+            <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              onClick={() => void rerunSelected()}
+              disabled={rerunning || chosen.length > MAX_BULK_RERUN}
+            >
+              {rerunning ? 'Starting…' : 'Run AI on selected'}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+          </div>
+        )}
+
         <div className="overflow-x-auto rounded-lg bg-white shadow">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-3 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all videos"
+                    className="h-4 w-4"
+                    checked={allChosen}
+                    disabled={rerunnable.length === 0}
+                    onChange={() =>
+                      setSelected(allChosen ? new Set() : new Set(rerunnable.map((v) => v.id)))
+                    }
+                  />
+                </th>
                 {['Child', 'Program', 'Source', 'Length', 'AI score', 'Final', 'Status', 'Uploaded', ''].map(
                   (h) => (
                     <th
@@ -212,13 +315,23 @@ export default function AdminVideoValidationPage() {
             <tbody className="divide-y divide-gray-200">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-3 py-10 text-center text-sm text-gray-500">
+                  <td colSpan={10} className="px-3 py-10 text-center text-sm text-gray-500">
                     {loading ? 'Loading…' : 'No videos here.'}
                   </td>
                 </tr>
               )}
               {shown.map((v) => (
                 <tr key={v.id} className="hover:bg-gray-50">
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${v.child.name}, ${v.program_name}`}
+                      className="h-4 w-4"
+                      checked={canRerun(v) && selected.has(v.id)}
+                      disabled={!canRerun(v)}
+                      onChange={() => toggle(v.id)}
+                    />
+                  </td>
                   <td className="px-3 py-2 text-sm">
                     <div className="font-medium text-gray-900">{v.child.name}</div>
                     <div className="text-xs text-gray-500">{v.uploader.name}</div>
@@ -244,6 +357,9 @@ export default function AdminVideoValidationPage() {
                   </td>
                   <td className="px-3 py-2 text-sm">
                     <StatusChip v={v} />
+                    {noScoreReason(v) && (
+                      <div className="mt-0.5 text-xs text-gray-600">{noScoreReason(v)}</div>
+                    )}
                     {v.video_deleted_at && (
                       <div className="mt-0.5 text-[11px] text-gray-500">video file expired</div>
                     )}

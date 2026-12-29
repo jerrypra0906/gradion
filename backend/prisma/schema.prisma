@@ -375,6 +375,8 @@ model AbaProgramVideo {
   /// Raw provider tokens (cost tracking). Families are charged a flat credit.
   ai_tokens_used       Int?
   ai_error             String?            @db.Text
+  /// An admin asked for this analysis: free for the family, ignores their quota.
+  admin_rerun          Boolean            @default(false)
   analyzed_at          DateTime?
   review_status        AiReviewStatus     @default(pending)
   /// Admin-adjusted report — what the parent sees.
@@ -755,7 +757,10 @@ model AITokenWallet {
   id                  Int              @id @default(autoincrement())
   user_id             Int              @unique
   plan_type           SubscriptionPlan
+  /// Limit in force: custom_token_limit when set, otherwise the plan's limit.
   monthly_token_limit Int              @default(2000)
+  /// Set by an admin for this user only; null = follow the plan's limit.
+  custom_token_limit  Int?
   current_token_usage Int              @default(0)
   renewal_date        DateTime
   last_reset_date     DateTime         @default(now())

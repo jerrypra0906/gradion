@@ -179,7 +179,7 @@ export default function AdminVideoReviewPage() {
   };
 
   const reanalyze = async () => {
-    if (!window.confirm('Run the AI analysis again? Your unsaved edits on this page will be replaced.')) return;
+    if (!window.confirm('Run the AI analysis again? Your unsaved edits on this page will be replaced. The family is not charged tokens.')) return;
     try {
       setSaving(true);
       setError('');

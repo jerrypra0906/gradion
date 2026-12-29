@@ -30,6 +30,35 @@ export async function resolveTokenLimitForSubscription(
   return planConfig.monthlyTokenLimit;
 }
 
+/** The limit in force for a wallet: an admin's per-user limit wins over the plan's. */
+export function effectiveTokenLimit(
+  wallet: { custom_token_limit: number | null } | null | undefined,
+  planLimit: number
+): number {
+  return wallet?.custom_token_limit ?? planLimit;
+}
+
+/**
+ * Set (or with null, clear) one user's own monthly token limit. Returns null
+ * when the user has no wallet yet. Usage and renewal date stay untouched.
+ */
+export async function setCustomTokenLimit(
+  userId: number,
+  customLimit: number | null
+): Promise<AITokenWallet | null> {
+  const wallet = await prisma.aITokenWallet.findUnique({ where: { user_id: userId } });
+  if (!wallet) return null;
+  const subscription = await prisma.subscription.findUnique({ where: { user_id: userId } });
+  const plan = await getPlanConfig(subscription?.plan_type ?? wallet.plan_type);
+  return prisma.aITokenWallet.update({
+    where: { id: wallet.id },
+    data: {
+      custom_token_limit: customLimit,
+      monthly_token_limit: customLimit ?? plan.monthlyTokenLimit,
+    },
+  });
+}
+
 /**
  * Ensure the user's AI wallet exists and reflects the current subscription + admin plan config.
  * Does not reset usage unless a non-trial monthly renewal is due.
@@ -46,13 +75,15 @@ export async function ensureAITokenWallet(userId: number): Promise<{
   }
   subscription = await expireTrialIfNeeded(subscription);
 
-  const tokenLimit = await resolveTokenLimitForSubscription(subscription);
+  const planLimit = await resolveTokenLimitForSubscription(subscription);
   const isTrial = subscription.status === 'trial';
   const now = new Date();
 
   let wallet = await prisma.aITokenWallet.findUnique({
     where: { user_id: userId },
   });
+
+  const tokenLimit = effectiveTokenLimit(wallet, planLimit);
 
   if (!wallet) {
     const renewalDate =
@@ -104,6 +135,7 @@ export async function ensureAITokenWallet(userId: number): Promise<{
 
 /**
  * Push admin plan token limit to all active/trial wallets on that plan type.
+ * Users with their own limit keep it.
  */
 export async function syncWalletsForPlanType(
   planType: SubscriptionPlan,
@@ -124,6 +156,7 @@ export async function syncWalletsForPlanType(
   const result = await prisma.aITokenWallet.updateMany({
     where: {
       user_id: { in: subscriptions.map((s) => s.user_id) },
+      custom_token_limit: null,
     },
     data: {
       monthly_token_limit: monthlyTokenLimit,

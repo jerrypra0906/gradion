@@ -8,6 +8,7 @@ import { AdminConsentHistory } from '@/components/admin/AdminConsentHistory';
 import { VerifyEmailButton } from '@/components/admin/VerifyEmailButton';
 import { AdminAccountStatus } from '@/components/admin/AdminAccountStatus';
 import { useAuthStore } from '@/store/authStore';
+import { TokenLimitEditor } from '@/components/admin/TokenLimitEditor';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
@@ -58,7 +59,7 @@ export default function UserDetailPage() {
   const [status, setStatus] = useState<string>('active');
   const [monthlyLogQuota, setMonthlyLogQuota] = useState<number>(30);
   const [endDate, setEndDate] = useState<string>('');
-  const [planConfigs, setPlanConfigs] = useState<Record<string, { weeks: number }>>({});
+  const [planConfigs, setPlanConfigs] = useState<Record<string, { weeks: number; tokenLimit: number }>>({});
   const [selectedRole, setSelectedRole] = useState<User['role']>('parent');
   const [savingRole, setSavingRole] = useState(false);
   const [resetConfirm, setResetConfirm] = useState(false);
@@ -76,10 +77,10 @@ export default function UserDetailPage() {
     try {
       const response = await apiClient.get<ApiResponse<Record<string, { weeks: number; aiAccess: boolean; monthlyTokenLimit: number; price: number }>>>('/subscriptions/plans');
       if (response.data.success && response.data.data) {
-        const configs: Record<string, { weeks: number }> = {};
+        const configs: Record<string, { weeks: number; tokenLimit: number }> = {};
         const data = response.data.data;
         Object.keys(data).forEach((key) => {
-          configs[key] = { weeks: data[key].weeks };
+          configs[key] = { weeks: data[key].weeks, tokenLimit: data[key].monthlyTokenLimit };
         });
         setPlanConfigs(configs);
       }
@@ -613,6 +614,18 @@ export default function UserDetailPage() {
                         }}
                       />
                     </div>
+
+                    <TokenLimitEditor
+                      userId={userId}
+                      wallet={userData.aiTokenWallet}
+                      planLimit={
+                        planConfigs[userData.subscription?.plan_type ?? userData.aiTokenWallet.plan_type]
+                          ?.tokenLimit
+                      }
+                      onSaved={(wallet) =>
+                        setUserData((prev) => (prev ? { ...prev, aiTokenWallet: wallet } : prev))
+                      }
+                    />
 
                     <div className="pt-3 border-t border-gray-200 mt-3">
                       {resetTokensMsg && (

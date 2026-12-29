@@ -290,6 +290,10 @@ export default function SubscriptionPlansPage() {
                             className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
                             min="0"
                           />
+                          <p className="mt-1 text-xs text-gray-600">
+                            Applies right away to everyone on this plan, except users with their own
+                            limit (set on the user&apos;s page).
+                          </p>
                         </div>
                       )}
 
